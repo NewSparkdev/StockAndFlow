@@ -51,7 +51,7 @@ namespace StockAndFlow.Data
         }
     }
 
-    public class SQLiteDataService : IDataService, IDisposable
+    public class SQLiteDataService : IDataService, IDatabaseSnapshotStore, IDisposable
     {
         private readonly string _databasePath;
         private readonly string _settingsFilePath;
@@ -397,6 +397,53 @@ namespace StockAndFlow.Data
                 File.WriteAllText(_settingsFilePath, json);
                 _cachedSettings = settings;
             });
+        }
+
+        /// <summary>
+        /// Writes a complete, consistent copy of the database to <paramref name="destinationPath"/>
+        /// using SQLite's online backup, so it is safe while the app is running.
+        /// </summary>
+        public Task ExportSnapshotAsync(string destinationPath)
+        {
+            if (_currentTransaction != null)
+                throw new InvalidOperationException("Cannot back up while a save is in progress.");
+
+            if (File.Exists(destinationPath))
+                File.Delete(destinationPath);
+
+            // Pooling off so the snapshot file is released the moment this returns; a pooled
+            // handle would keep it locked while the caller zips or moves it.
+            using (var destination = new SqliteConnection($"Data Source={destinationPath};Pooling=False"))
+            {
+                destination.Open();
+                GetConnection().BackupDatabase(destination);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Replaces everything in the live database with the contents of the SQLite file at
+        /// <paramref name="sourcePath"/>, then brings its schema up to date (the file may come
+        /// from an older version of the app).
+        /// </summary>
+        public async Task ImportSnapshotAsync(string sourcePath)
+        {
+            if (_currentTransaction != null)
+                throw new InvalidOperationException("Cannot restore while a save is in progress.");
+            if (!File.Exists(sourcePath))
+                throw new FileNotFoundException("Backup database not found.", sourcePath);
+
+            // Copied into the open database rather than swapping files underneath it: every
+            // connection to this path (including pooled ones) keeps pointing at a valid file.
+            using (var source = new SqliteConnection($"Data Source={sourcePath};Mode=ReadOnly;Pooling=False"))
+            {
+                source.Open();
+                source.BackupDatabase(GetConnection());
+            }
+
+            await CreateTablesAsync();
+            await DatabaseMigrationHelper.ApplySchemaUpdatesAsync(_databasePath);
         }
 
         public Task<IDataTransaction> BeginTransactionAsync()

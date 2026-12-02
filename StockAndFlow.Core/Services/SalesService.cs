@@ -22,6 +22,12 @@ namespace StockAndFlow.Services
             _bomService = bomService;
         }
 
+        /// <summary>
+        /// Tells listeners to reload after the underlying data was replaced wholesale
+        /// (a backup restore), which bypasses the normal save paths that raise this event.
+        /// </summary>
+        public void NotifyDataReplaced() => SaleRecorded?.Invoke(this, EventArgs.Empty);
+
         public async Task<List<Sale>> GetAllSalesAsync()
         {
             return await _dataService.GetAllAsync<Sale>();
@@ -43,7 +49,12 @@ namespace StockAndFlow.Services
             DateTime? saleDate = null,
             string? taxStateCode = null,
             decimal taxRate = 0,
-            decimal taxAmount = 0)
+            decimal taxAmount = 0,
+            decimal discountAmount = 0,
+            decimal platformFee = 0,
+            decimal shippingCost = 0,
+            string? paymentMethod = null,
+            string? salesChannel = null)
         {
             // Validate quantity
             if (quantity <= 0)
@@ -68,10 +79,35 @@ namespace StockAndFlow.Services
                 throw new ArgumentException("Tax amount cannot be negative", nameof(taxAmount));
             }
 
+            if (discountAmount < 0)
+            {
+                throw new ArgumentException("Discount cannot be negative", nameof(discountAmount));
+            }
+
+            if (platformFee < 0)
+            {
+                throw new ArgumentException("Fees cannot be negative", nameof(platformFee));
+            }
+
+            if (shippingCost < 0)
+            {
+                throw new ArgumentException("Shipping cost cannot be negative", nameof(shippingCost));
+            }
+
             var item = await _inventoryService.GetItemByIdAsync(inventoryItemId);
             if (item == null)
             {
                 throw new InvalidOperationException($"Inventory item with ID {inventoryItemId} not found");
+            }
+
+            // A discount larger than the line would turn the customer's payment negative.
+            var lineSubtotal = quantity * (customSalePrice ?? item.SalePrice);
+            // Compared in whole cents: a line's share of a sale-wide discount is rounded to
+            // cents, while a by-weight line can total a fraction of one.
+            if (discountAmount > Math.Round(lineSubtotal, 2, MidpointRounding.AwayFromZero))
+            {
+                throw new ArgumentException(
+                    $"Discount ({discountAmount:C2}) cannot be more than the item total ({lineSubtotal:C2})", nameof(discountAmount));
             }
 
             var settings = await _dataService.GetSettingsAsync();
@@ -99,7 +135,12 @@ namespace StockAndFlow.Services
                 SaleDate = saleDate ?? DateTime.Now,
                 TaxStateCode = taxStateCode,
                 TaxRate = taxRate,
-                TaxAmount = taxAmount
+                TaxAmount = taxAmount,
+                DiscountAmount = discountAmount,
+                PlatformFee = platformFee,
+                ShippingCost = shippingCost,
+                PaymentMethod = string.IsNullOrWhiteSpace(paymentMethod) ? null : paymentMethod.Trim(),
+                SalesChannel = string.IsNullOrWhiteSpace(salesChannel) ? null : salesChannel.Trim()
             };
 
             // Use transaction to ensure both sale recording and inventory adjustment succeed or fail together

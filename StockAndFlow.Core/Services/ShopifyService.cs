@@ -431,6 +431,7 @@ namespace StockAndFlow.Services
                     {
                         sale.ShopifyOrderId = order.Id.ToString();
                         sale.ShopifyOrderNumber = order.OrderNumber?.ToString();
+                        sale.SalesChannel = "Shopify";
                         await _dataService.SaveAsync(sale);
                         existingSales.Add(sale);
                         _salesImported++;

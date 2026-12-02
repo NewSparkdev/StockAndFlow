@@ -10,6 +10,11 @@
 
             <Label Text="{Binding Transaction.ItemSummary}" FontSize="20" FontAttributes="Bold" />
 
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Transaction.HasDiscount}">
+                <Label Grid.Column="0" Text="Discount given" />
+                <Label Grid.Column="1" Text="{Binding Transaction.DiscountAmount, StringFormat='-{0:C2}'}" FontAttributes="Bold" />
+            </Grid>
+
             <Grid ColumnDefinitions="*,Auto">
                 <Label Grid.Column="0" Text="Revenue" />
                 <Label Grid.Column="1" Text="{Binding Transaction.Revenue, StringFormat='{0:C2}'}" FontAttributes="Bold" />
@@ -18,6 +23,16 @@
             <Grid ColumnDefinitions="*,Auto">
                 <Label Grid.Column="0" Text="COGS" />
                 <Label Grid.Column="1" Text="{Binding Transaction.COGS, StringFormat='{0:C2}'}" FontAttributes="Bold" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Transaction.HasPlatformFee}">
+                <Label Grid.Column="0" Text="Fees" />
+                <Label Grid.Column="1" Text="{Binding Transaction.PlatformFee, StringFormat='{0:C2}'}" FontAttributes="Bold" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Transaction.HasShippingCost}">
+                <Label Grid.Column="0" Text="Shipping cost" />
+                <Label Grid.Column="1" Text="{Binding Transaction.ShippingCost, StringFormat='{0:C2}'}" FontAttributes="Bold" />
             </Grid>
 
             <Grid ColumnDefinitions="*,Auto">
@@ -33,6 +48,16 @@
             <Grid ColumnDefinitions="*,Auto">
                 <Label Grid.Column="0" Text="Customer" />
                 <Label Grid.Column="1" Text="{Binding Transaction.CustomerName}" FontAttributes="Bold" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Transaction.HasSalesChannel}">
+                <Label Grid.Column="0" Text="Sold on" />
+                <Label Grid.Column="1" Text="{Binding Transaction.SalesChannel}" FontAttributes="Bold" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Transaction.HasPaymentMethod}">
+                <Label Grid.Column="0" Text="Paid by" />
+                <Label Grid.Column="1" Text="{Binding Transaction.PaymentMethod}" FontAttributes="Bold" />
             </Grid>
 
             <Label Text="Items" FontAttributes="Bold" Margin="0,4,0,0" />

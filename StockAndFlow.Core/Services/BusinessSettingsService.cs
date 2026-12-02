@@ -17,6 +17,12 @@ namespace StockAndFlow.Services
         }
 
         /// <summary>
+        /// Tells listeners to reload after the underlying data was replaced wholesale
+        /// (a backup restore), which bypasses the normal save paths that raise this event.
+        /// </summary>
+        public void NotifyDataReplaced() => SettingsChanged?.Invoke(this, EventArgs.Empty);
+
+        /// <summary>
         /// Gets the business settings. If none exist, creates a new empty one.
         /// </summary>
         public async Task<BusinessSettings> GetSettingsAsync()

@@ -136,8 +136,8 @@
                         <Image Source="settings_data.png" Style="{StaticResource RowIcon}" />
                     </Border>
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                        <Label Text="Export &amp; Import" Style="{StaticResource RowTitle}" />
-                        <Label Text="Back up or restore your data as Excel" Style="{StaticResource RowSubtitle}" />
+                        <Label Text="Backup &amp; Export" Style="{StaticResource RowTitle}" />
+                        <Label Text="Back up everything, restore, or export to Excel" Style="{StaticResource RowSubtitle}" />
                     </VerticalStackLayout>
                     <Label Grid.Column="2" Style="{StaticResource Chevron}" />
                 </Grid>

@@ -153,9 +153,15 @@ namespace StockAndFlow.Services
             sheet.Cell(1, 12).Value = "Customer Name";
             sheet.Cell(1, 13).Value = "Notes";
             sheet.Cell(1, 14).Value = "Unit";
+            // Appended so spreadsheets exported by older versions still import.
+            sheet.Cell(1, 15).Value = "Discount";
+            sheet.Cell(1, 16).Value = "Platform Fee";
+            sheet.Cell(1, 17).Value = "Shipping Cost";
+            sheet.Cell(1, 18).Value = "Payment Method";
+            sheet.Cell(1, 19).Value = "Sales Channel";
 
             // Style headers
-            var headerRange = sheet.Range(1, 1, 1, 14);
+            var headerRange = sheet.Range(1, 1, 1, 19);
             headerRange.Style.Font.Bold = true;
             headerRange.Style.Fill.BackgroundColor = XLColor.LightGreen;
             headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -176,11 +182,17 @@ namespace StockAndFlow.Services
                 // Formulas
                 sheet.Cell(row, 9).FormulaA1 = $"=F{row}*G{row}";  // Revenue
                 sheet.Cell(row, 10).FormulaA1 = $"=F{row}*H{row}";  // COGS
-                sheet.Cell(row, 11).FormulaA1 = $"=I{row}-J{row}"; // Profit
+                // Profit after the discount given and the fees/shipping paid on the sale
+                sheet.Cell(row, 11).FormulaA1 = $"=I{row}-J{row}-O{row}-P{row}-Q{row}";
 
                 sheet.Cell(row, 12).Value = sale.CustomerName ?? "";
                 sheet.Cell(row, 13).Value = sale.Notes ?? "";
                 sheet.Cell(row, 14).Value = sale.UnitOfMeasure;
+                sheet.Cell(row, 15).Value = sale.DiscountAmount;
+                sheet.Cell(row, 16).Value = sale.PlatformFee;
+                sheet.Cell(row, 17).Value = sale.ShippingCost;
+                sheet.Cell(row, 18).Value = sale.PaymentMethod ?? "";
+                sheet.Cell(row, 19).Value = sale.SalesChannel ?? "";
 
                 row++;
             }
@@ -192,6 +204,9 @@ namespace StockAndFlow.Services
             sheet.Column(9).Style.NumberFormat.Format = "$#,##0.00";
             sheet.Column(10).Style.NumberFormat.Format = "$#,##0.00";
             sheet.Column(11).Style.NumberFormat.Format = "$#,##0.00";
+            sheet.Column(15).Style.NumberFormat.Format = "$#,##0.00";
+            sheet.Column(16).Style.NumberFormat.Format = "$#,##0.00";
+            sheet.Column(17).Style.NumberFormat.Format = "$#,##0.00";
 
             sheet.Columns().AdjustToContents();
         }
@@ -267,7 +282,7 @@ namespace StockAndFlow.Services
             sheet.Cell(23, 1).Value = "5. Enter Sale Date (YYYY-MM-DD HH:MM format)";
             sheet.Cell(24, 1).Value = "6. Copy the Inventory Item ID from the Inventory sheet";
             sheet.Cell(25, 1).Value = "7. Enter Item Name, Quantity, Sale Price, Cost Price";
-            sheet.Cell(26, 1).Value = "8. Revenue, COGS, and Profit will calculate automatically";
+            sheet.Cell(26, 1).Value = "8. Revenue, COGS, and Profit will calculate automatically (Profit subtracts Discount, Platform Fee and Shipping Cost)";
 
             sheet.Cell(28, 1).Value = "ADDING AN EXPENSE:";
             sheet.Cell(28, 1).Style.Font.Bold = true;
@@ -492,6 +507,15 @@ namespace StockAndFlow.Services
                 var saleUnit = ReadString(row, headers, "Unit");
                 if (!string.IsNullOrWhiteSpace(saleUnit))
                     sale.UnitOfMeasure = saleUnit;
+
+                // True-profit columns; absent from older exports, where they default to none.
+                sale.DiscountAmount = Math.Max(0, ReadDecimal(row, headers, "Discount") ?? 0);
+                sale.PlatformFee = Math.Max(0, ReadDecimal(row, headers, "Platform Fee") ?? 0);
+                sale.ShippingCost = Math.Max(0, ReadDecimal(row, headers, "Shipping Cost") ?? 0);
+                var paymentMethod = ReadString(row, headers, "Payment Method");
+                sale.PaymentMethod = string.IsNullOrWhiteSpace(paymentMethod) ? null : paymentMethod.Trim();
+                var salesChannel = ReadString(row, headers, "Sales Channel");
+                sale.SalesChannel = string.IsNullOrWhiteSpace(salesChannel) ? null : salesChannel.Trim();
 
                 // Set TransactionId if it exists, otherwise generate new
                 if (!string.IsNullOrWhiteSpace(transactionIdStr) && Guid.TryParse(transactionIdStr, out var transactionId))

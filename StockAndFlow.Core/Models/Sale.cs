@@ -75,11 +75,37 @@ namespace StockAndFlow.Models
         public decimal TaxRate { get; set; } // As percentage (e.g., 7.5 for 7.5%)
         public decimal TaxAmount { get; set; }
 
+        // What the sale really cost to make. A multi-item sale stores each line's share of
+        // the transaction's discount, fees and shipping, so per-item and per-channel profit
+        // add up without needing a separate transaction table.
+
+        /// <summary>This line's share of any discount given to the customer.</summary>
+        [Range(0, double.MaxValue, ErrorMessage = "Discount must be 0 or greater")]
+        public decimal DiscountAmount { get; set; }
+
+        /// <summary>This line's share of marketplace and payment-processing fees.</summary>
+        [Range(0, double.MaxValue, ErrorMessage = "Fees must be 0 or greater")]
+        public decimal PlatformFee { get; set; }
+
+        /// <summary>This line's share of what the seller paid to ship the order.</summary>
+        [Range(0, double.MaxValue, ErrorMessage = "Shipping cost must be 0 or greater")]
+        public decimal ShippingCost { get; set; }
+
+        /// <summary>How the customer paid ("Cash", "Card", …). Null when not recorded.</summary>
+        public string? PaymentMethod { get; set; }
+
+        /// <summary>Where the sale happened ("Etsy", "Market / fair", …). Null when not recorded.</summary>
+        public string? SalesChannel { get; set; }
+
         // Calculated properties
+        /// <summary>Quantity × price, before any discount.</summary>
         public decimal Subtotal => Quantity * SalePricePerUnit;
-        public decimal Revenue => Subtotal + TaxAmount; // Total including tax
+        /// <summary>What the customer paid for this line: subtotal, less discount, plus tax.</summary>
+        public decimal Revenue => Subtotal - DiscountAmount + TaxAmount;
         public decimal COGS => Quantity * CostPerUnit;
-        public decimal Profit => Revenue - COGS;
+        /// <summary>Fees and shipping the seller paid to make this sale.</summary>
+        public decimal SellingCosts => PlatformFee + ShippingCost;
+        public decimal Profit => Revenue - COGS - SellingCosts;
         public decimal ProfitMargin => Revenue > 0 ? (Profit / Revenue) * 100 : 0;
 
         public Sale()

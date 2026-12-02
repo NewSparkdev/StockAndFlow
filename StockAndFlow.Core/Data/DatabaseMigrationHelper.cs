@@ -91,6 +91,14 @@ namespace StockAndFlow.Data
                 // "2.5 oz" instead of a bare "2.5". Pre-existing sales were counted.
                 await AddColumnIfNotExistsAsync(connection, "Sales", "UnitOfMeasure", "TEXT NOT NULL DEFAULT 'each'");
 
+                // True-profit fields: each line's share of the sale's discount, fees and
+                // shipping, plus where it was sold and how it was paid. Existing sales had none.
+                await AddColumnIfNotExistsAsync(connection, "Sales", "DiscountAmount", "TEXT NOT NULL DEFAULT '0'");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "PlatformFee", "TEXT NOT NULL DEFAULT '0'");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "ShippingCost", "TEXT NOT NULL DEFAULT '0'");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "PaymentMethod", "TEXT NULL");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "SalesChannel", "TEXT NULL");
+
                 await CreateTableIfNotExistsAsync(connection, "Customers", @"
                     CREATE TABLE Customers (
                         Id TEXT NOT NULL PRIMARY KEY,

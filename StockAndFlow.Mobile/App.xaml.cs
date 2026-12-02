@@ -88,6 +88,45 @@ public partial class App : Application
 	private static void SetStatus(string message) =>
 		MainThread.BeginInvokeOnMainThread(() => { if (_statusLabel != null) _statusLabel.Text = message; });
 
+	/// <summary>
+	/// The data never leaves the device, so a lost phone loses the business records unless
+	/// the user has backed up. Nudges when the last backup is stale — at most once a week,
+	/// and never for a nearly empty app.
+	/// </summary>
+	private static async Task RemindToBackUpAsync(IServiceProvider services, BackupService backup)
+	{
+		try
+		{
+			// Let the first screen settle; an alert over a half-drawn dashboard looks like a crash.
+			await Task.Delay(2500);
+
+			var now = DateTime.Now;
+			if (!await backup.ShouldRemindAsync(now))
+				return;
+			await backup.MarkRemindedAsync(now);
+
+			var last = await backup.GetLastBackupAtAsync();
+			var message = last.HasValue
+				? $"Your last backup was {BackupService.DescribeAge(last, now).ToLowerInvariant()}. Your records live only on this device — a backup keeps them safe if it is lost or broken."
+				: "Your records live only on this device. A backup keeps them safe if it is lost or broken — it takes a few seconds.";
+
+			await MainThread.InvokeOnMainThreadAsync(async () =>
+			{
+				if (Current?.Windows is not { Count: > 0 } wins || wins[0].Page is not Page page)
+					return;
+				if (!await page.DisplayAlert("Back up your data", message, "Back up now", "Later"))
+					return;
+
+				var service = services.GetRequiredService<ExportImportService>();
+				await page.Navigation.PushModalAsync(new NavigationPage(new Pages.ExportImportPage(service)));
+			});
+		}
+		catch
+		{
+			// A reminder must never be the reason the app misbehaves.
+		}
+	}
+
 	private async Task InitializeAsync(Window window)
 	{
 		var services = IPlatformApplication.Current!.Services;
@@ -139,10 +178,26 @@ public partial class App : Application
 				});
 			};
 
+			// A restore swaps the whole database underneath the services, bypassing the save
+			// paths that normally announce changes — tell every screen to reload.
+			var backup = services.GetRequiredService<BackupService>();
+			backup.DataRestored += (_, _) =>
+			{
+				services.GetRequiredService<InventoryService>().NotifyDataReplaced();
+				services.GetRequiredService<SalesService>().NotifyDataReplaced();
+				services.GetRequiredService<ExpenseService>().NotifyDataReplaced();
+				services.GetRequiredService<InventoryAdjustmentService>().NotifyDataReplaced();
+				services.GetRequiredService<CustomerService>().NotifyDataReplaced();
+				services.GetRequiredService<BusinessSettingsService>().NotifyDataReplaced();
+			};
+
 			var seenOnboarding = Preferences.Default.Get("onboarding_done", false);
 			window.Page = seenOnboarding
 				? new AppShell(services)
 				: new StockAndFlow.Mobile.Pages.OnboardingPage(services);
+
+			if (seenOnboarding)
+				_ = RemindToBackUpAsync(services, backup);
 		}
 		catch (Exception ex)
 		{

@@ -65,6 +65,7 @@ public static class MauiProgram
 		services.AddSingleton<CalculationService>();
 		services.AddSingleton<ShopifyService>();
 		services.AddSingleton<ExportImportService>();
+		services.AddSingleton<BackupService>();
 		services.AddSingleton<BusinessSettingsService>();
 		services.AddSingleton<InvoiceService>();
 		services.AddSingleton<InventoryAdjustmentService>();

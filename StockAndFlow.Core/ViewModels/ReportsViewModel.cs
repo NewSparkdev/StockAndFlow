@@ -34,6 +34,9 @@ namespace StockAndFlow.ViewModels
         private decimal _totalCOGS;
         private decimal _totalSalesProfit;
         private decimal _averageSaleValue;
+        private decimal _totalSellingCosts;
+        private decimal _totalDiscounts;
+        private ObservableCollection<SalesChannelReport> _salesByChannel = new();
 
         // Expenses
         private int _totalExpensesCount;
@@ -139,6 +142,46 @@ namespace StockAndFlow.ViewModels
             get => _totalExpenses;
             set => SetProperty(ref _totalExpenses, value);
         }
+
+        /// <summary>Marketplace/payment fees plus shipping paid by the seller, for the period.</summary>
+        public decimal TotalSellingCosts
+        {
+            get => _totalSellingCosts;
+            set
+            {
+                if (SetProperty(ref _totalSellingCosts, value))
+                    OnPropertyChanged(nameof(HasSellingCosts));
+            }
+        }
+
+        public bool HasSellingCosts => TotalSellingCosts > 0;
+
+        public decimal TotalDiscounts
+        {
+            get => _totalDiscounts;
+            set
+            {
+                if (SetProperty(ref _totalDiscounts, value))
+                    OnPropertyChanged(nameof(HasDiscounts));
+            }
+        }
+
+        public bool HasDiscounts => TotalDiscounts > 0;
+
+        /// <summary>Revenue, selling costs and profit grouped by where the sale happened.</summary>
+        public ObservableCollection<SalesChannelReport> SalesByChannel
+        {
+            get => _salesByChannel;
+            set
+            {
+                if (SetProperty(ref _salesByChannel, value))
+                    OnPropertyChanged(nameof(HasSalesByChannel));
+            }
+        }
+
+        // One "Not specified" row on its own says nothing, so the section only appears once
+        // at least one sale has been tagged with a channel.
+        public bool HasSalesByChannel => SalesByChannel.Any(c => c.Channel != SaleOptions.NotSpecified);
 
         public ObservableCollection<ExpenseCategoryReport> ExpensesByCategory
         {
@@ -308,6 +351,23 @@ namespace StockAndFlow.ViewModels
                 TotalCOGS = sales.Sum(s => s.COGS);
                 TotalSalesProfit = sales.Sum(s => s.Profit);
                 AverageSaleValue = TotalSalesCount > 0 ? TotalRevenue / TotalSalesCount : 0;
+                TotalSellingCosts = sales.Sum(s => s.SellingCosts);
+                TotalDiscounts = sales.Sum(s => s.DiscountAmount);
+
+                var channelGroups = sales
+                    .GroupBy(s => SaleOptions.ToPicked(s.SalesChannel))
+                    .Select(g => new SalesChannelReport
+                    {
+                        Channel = g.Key,
+                        SalesCount = g.Select(s => s.TransactionId).Distinct().Count(),
+                        Revenue = g.Sum(s => s.Revenue),
+                        SellingCosts = g.Sum(s => s.SellingCosts),
+                        Profit = g.Sum(s => s.Profit)
+                    })
+                    .OrderByDescending(c => c.Profit)
+                    .ToList();
+
+                SalesByChannel = new ObservableCollection<SalesChannelReport>(channelGroups);
 
                 // Expenses
                 TotalExpensesCount = expenses.Count;
@@ -529,6 +589,21 @@ namespace StockAndFlow.ViewModels
         public decimal TotalAmount { get; set; }
         public int Count { get; set; }
         public decimal Percentage { get; set; }
+    }
+
+    public class SalesChannelReport
+    {
+        public string Channel { get; set; } = string.Empty;
+        public int SalesCount { get; set; }
+        public decimal Revenue { get; set; }
+        public decimal SellingCosts { get; set; }
+        public decimal Profit { get; set; }
+        public decimal ProfitMargin => Revenue > 0 ? (Profit / Revenue) * 100 : 0;
+
+        /// <summary>One-line breakdown shown under the channel name.</summary>
+        public string Detail => SellingCosts > 0
+            ? $"{SalesCount} sales · {Revenue:C2} revenue · {SellingCosts:C2} fees & shipping"
+            : $"{SalesCount} sales · {Revenue:C2} revenue";
     }
 
     public class TopSellingItem
