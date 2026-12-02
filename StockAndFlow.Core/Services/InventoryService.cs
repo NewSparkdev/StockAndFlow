@@ -151,7 +151,8 @@ namespace StockAndFlow.Services
             if (item == null)
                 return false;
 
-            var newQuantity = item.QuantityOnHand + quantityChange;
+            var previousQuantity = item.QuantityOnHand;
+            var newQuantity = previousQuantity + quantityChange;
 
             if (newQuantity < 0 && !forceAllowNegative)
             {
@@ -163,8 +164,11 @@ namespace StockAndFlow.Services
             item.QuantityOnHand = newQuantity;
             await CreateOrUpdateItemAsync(item);
 
-            // Fire low-stock alert if the item just crossed below its minimum threshold
-            if (item.MinimumStockLevel > 0 && item.QuantityOnHand <= item.MinimumStockLevel)
+            // Fire the low-stock alert only on the change that takes the item down to its alert
+            // level. An item that is already low would otherwise interrupt every later sale.
+            if (item.MinimumStockLevel > 0
+                && previousQuantity > item.MinimumStockLevel
+                && item.QuantityOnHand <= item.MinimumStockLevel)
                 LowStockDetected?.Invoke(this, item);
 
             return true;

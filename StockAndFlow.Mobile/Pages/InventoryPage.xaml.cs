@@ -30,6 +30,11 @@ public partial class InventoryPage : ContentView, ISectionView
 			_viewModel.SelectedItem = item;
 	}
 
+	private async void OnLowStockTapped(object? sender, TappedEventArgs e)
+	{
+		await ReorderListPage.OpenAsync();
+	}
+
 	private void OnRowTapped(object sender, TappedEventArgs e)
 	{
 		Select(sender);

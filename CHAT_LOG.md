@@ -853,6 +853,41 @@ Branched from `worktree-onboarding`; **not committed, not merged, not released y
 - **Left alone, worth a decision**: sales tax collected still counts as revenue and profit
   (pre-existing), and the Excel export still omits tax and customer email.
 
+### 4.30 Reorder list + restock reminder, tax-year summary (2026-12-01, branch `feature/reorder-tax-report`)
+Items 3 and 4 from the competitor scan. Branch is stacked on `feature/true-profit-backup`
+(the tax summary uses its discount/fee/shipping/channel fields).
+- **Reorder list** (`ReorderService`, `ReorderListPage`): items at or below an alert level
+  the user set, grouped one block per supplier plus a "To make" block for items with a BOM.
+  Suggested quantity = back to 2× the alert level, or the last 30 days of usage if more
+  (usage includes materials consumed through BOMs of goods that sold). Estimated cost,
+  share-as-text. Sold-out items with alert level 0 are listed apart and never notified —
+  0 is the user opting out. Free on every tier. Opened from the Inventory low-stock banner
+  and a Settings row.
+- **Restock reminder** (`RestockReminderPlanner` in Core, `RestockReminderService` +
+  `LocalNotifier` + Android `RestockReminderReceiver` in Mobile): one notification at the
+  next 9:00, only when an item it hasn't already mentioned runs low, otherwise at most
+  weekly. Off by default; the switch on the reorder list asks for notification permission.
+  Hand-written against AlarmManager / UNUserNotificationCenter, no plugin. Android manifest
+  gains `POST_NOTIFICATIONS`. Tapping the notification opens the reorder list (Android only).
+- **In-app low-stock alert** now fires only on the change that crosses the alert level; it
+  used to pop up on every sale of an item that was already low.
+- **Tax-year summary** (`TaxReportService`, `TaxReportPage`): year picker; gross sales,
+  discounts, net sales, COGS, fees, shipping, stock losses, expenses by category, net profit,
+  quarters and months, payment-method and channel breakdowns; PDF (SkiaSharp) and a
+  five-sheet workbook with the detail. Pro (Reports card + gated Settings row).
+  **Sales tax is excluded from income here**, unlike the Reports screen, and the summary says
+  so. It also warns when "Inventory Purchase" expenses may double-count cost of goods sold.
+- **Verified**: 41 new tests (`ReorderTests`, `TaxReportTests`); emulator (API 35): reorder
+  list, permission prompt, alarm scheduled for 09:00, notification posted and tapped from
+  background and from a stopped app, tax summary on screen, PDF and xlsx saved to Downloads
+  and pulled back intact.
+- **Not done / not verified**: iOS notification and share-sheet code is uncompiled locally
+  (CI only); tapping the reminder on iOS just opens the app; Android alarms are lost on
+  reboot until the app is next opened (no BOOT_COMPLETED receiver); year-end inventory value
+  is today's figure (no stock history); calendar years only; WPF has no UI for either.
+- **Emulator trick**: `adb shell "setprop debug.mono.env 'SEED_DEMO_DATA=1|GRANT_PRO_FOR_SCREENSHOTS=1'"`
+  unlocks Pro on a Debug build (quote it — the device shell eats the `|`). Clear it after.
+
 ---
 
 ## 5. Bugs found & fixed during emulator testing

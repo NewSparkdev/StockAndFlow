@@ -127,6 +127,22 @@
                 </Border.GestureRecognizers>
             </Border>
 
+            <Border Style="{StaticResource SettingsRow}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Grid.Column="0" Style="{StaticResource IconChip}">
+                        <Image Source="settings_business.png" Style="{StaticResource RowIcon}" />
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                        <Label Text="Reorder List" Style="{StaticResource RowTitle}" />
+                        <Label Text="What to restock, and morning reminders" Style="{StaticResource RowSubtitle}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Style="{StaticResource Chevron}" />
+                </Grid>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnReorderListTapped" />
+                </Border.GestureRecognizers>
+            </Border>
+
             <!-- DATA -->
             <Label Text="DATA" Style="{StaticResource SectionHeader}" />
 
@@ -143,6 +159,22 @@
                 </Grid>
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnExportImportTapped" />
+                </Border.GestureRecognizers>
+            </Border>
+
+            <Border Style="{StaticResource SettingsRow}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Grid.Column="0" Style="{StaticResource IconChip}">
+                        <Image Source="settings_data.png" Style="{StaticResource RowIcon}" />
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                        <Label Text="Tax-Year Summary" Style="{StaticResource RowTitle}" />
+                        <Label Text="A year of income and expenses, as a PDF or spreadsheet" Style="{StaticResource RowSubtitle}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Style="{StaticResource Chevron}" />
+                </Grid>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnTaxSummaryTapped" />
                 </Border.GestureRecognizers>
             </Border>
 

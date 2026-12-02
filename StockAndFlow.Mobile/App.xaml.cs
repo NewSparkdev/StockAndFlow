@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using StockAndFlow.Mobile.Platform;
+using StockAndFlow.Mobile.Services;
 using StockAndFlow.Platform;
 using StockAndFlow.Services;
 
@@ -38,6 +39,44 @@ public partial class App : Application
 	}
 
 	private static Label? _statusLabel;
+	private static bool _ready;
+
+	/// <summary>
+	/// Opens the screen a tapped notification asked for. Called when the notification
+	/// arrives and again once startup finishes, whichever comes last.
+	/// </summary>
+	public static void OpenPendingScreen()
+	{
+		if (!_ready || LocalNotifier.PendingOpen is not { } screen)
+			return;
+		if (!Preferences.Default.Get("onboarding_done", false))
+			return;
+
+		LocalNotifier.PendingOpen = null;
+		if (screen != LocalNotifier.OpenReorderList)
+			return;
+
+		_ = Task.Run(async () =>
+		{
+			try
+			{
+				// Let the shell finish drawing before a page is pushed over it.
+				await Task.Delay(600);
+				await Pages.ReorderListPage.OpenAsync();
+			}
+			catch
+			{
+				// The user still lands in the app; the list is one tap away.
+			}
+		});
+	}
+
+	protected override void OnSleep()
+	{
+		base.OnSleep();
+		if (_ready)
+			_ = IPlatformApplication.Current!.Services.GetRequiredService<RestockReminderService>().RefreshAsync();
+	}
 
 	private static ContentPage BuildLoadingPage()
 	{
@@ -198,6 +237,13 @@ public partial class App : Application
 
 			if (seenOnboarding)
 				_ = RemindToBackUpAsync(services, backup);
+
+			// Android drops scheduled alarms on restart, and stock may have changed through a
+			// restore — bring the morning restock reminder back in step.
+			_ = services.GetRequiredService<RestockReminderService>().RefreshAsync();
+
+			_ready = true;
+			OpenPendingScreen();
 		}
 		catch (Exception ex)
 		{

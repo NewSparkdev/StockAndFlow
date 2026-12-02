@@ -69,6 +69,23 @@ public partial class SettingsPage : ContentPage
 		await Navigation.PushModalAsync(new NavigationPage(new ExportImportPage(service)));
 	}
 
+	private async void OnReorderListTapped(object? sender, TappedEventArgs e)
+	{
+		await Navigation.PushModalAsync(new NavigationPage(
+			new ReorderListPage(IPlatformApplication.Current!.Services)));
+	}
+
+	private async void OnTaxSummaryTapped(object? sender, TappedEventArgs e)
+	{
+		// Part of advanced reports. The raw data is always free through the Excel export.
+		var entitlements = IPlatformApplication.Current!.Services.GetRequiredService<EntitlementService>();
+		if (!await entitlements.EnsureProAsync("The tax-year summary is a Pro feature. Your data is always free to export to Excel."))
+			return;
+
+		await Navigation.PushModalAsync(new NavigationPage(
+			new TaxReportPage(IPlatformApplication.Current!.Services)));
+	}
+
 	private async void OnAboutTapped(object? sender, TappedEventArgs e)
 	{
 		await DisplayAlert(

@@ -184,7 +184,7 @@ public partial class ExportImportPage : ContentPage
 		}
 	}
 
-	private static Task ShareFileAsync(string path, string title) =>
+	internal static Task ShareFileAsync(string path, string title) =>
 		Share.Default.RequestAsync(new ShareFileRequest
 		{
 			Title = title,
@@ -195,7 +195,7 @@ public partial class ExportImportPage : ContentPage
 	/// Copies the exported file into the platform's public Downloads folder (under a "Stock and Flow"
 	/// subfolder) and returns a user-facing location string, or null if that isn't supported.
 	/// </summary>
-	private static string? TrySaveToDownloads(string sourcePath, string fileName, string mimeType)
+	internal static string? TrySaveToDownloads(string sourcePath, string fileName, string mimeType)
 	{
 #if ANDROID
 		// Android 10+ (API 29): write into the public Downloads collection via MediaStore — no

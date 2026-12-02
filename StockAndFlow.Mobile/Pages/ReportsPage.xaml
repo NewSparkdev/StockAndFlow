@@ -20,6 +20,15 @@
 
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
+                    <Label Text="Tax-year summary" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Income, cost of sales and expenses by category for a whole year, ready to save as a PDF or spreadsheet for your accountant."
+                           Style="{StaticResource Caption}" />
+                    <Button Text="Open tax-year summary" Clicked="OnTaxSummaryClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
                     <Label Text="Sales" Style="{StaticResource SectionTitle}" />
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Revenue" />
