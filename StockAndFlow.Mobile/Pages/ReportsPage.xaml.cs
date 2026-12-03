@@ -16,6 +16,11 @@ public partial class ReportsPage : ContentView, ISectionView
 		};
 	}
 
+	private async void OnTaxSummaryClicked(object? sender, EventArgs e)
+	{
+		await TaxReportPage.OpenAsync();
+	}
+
 	public string SectionId => "reports";
 	public string SectionTitle => "Reports";
 	public IReadOnlyList<NavAction> Actions { get; }

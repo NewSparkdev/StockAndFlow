@@ -269,7 +269,8 @@ namespace StockAndFlow.Services
                     ? $"${item.SalePricePerUnit:N2}/{item.UnitOfMeasure}"
                     : $"${item.SalePricePerUnit:N2}";
                 ctx.Text(unitPrice, ColUnitEnd - CellPad, baseline, 11, ctx.Regular, Ink, SKTextAlign.Right);
-                ctx.Text($"${item.Revenue:N2}", ColTotalEnd - CellPad, baseline, 11, ctx.Regular, Ink, SKTextAlign.Right);
+                // Line total before discount and tax; both are itemised in the totals block.
+                ctx.Text($"${item.Subtotal:N2}", ColTotalEnd - CellPad, baseline, 11, ctx.Regular, Ink, SKTextAlign.Right);
 
                 ctx.Y += RowHeight;
                 ctx.Line(ContentLeft, ctx.Y, ContentRight, ctx.Y, 1, GreyLight);
@@ -311,10 +312,11 @@ namespace StockAndFlow.Services
         {
             var subtotal = transaction.Items.Sum(i => i.Subtotal);
             var tax = transaction.Items.Sum(i => i.TaxAmount);
-            var total = transaction.Revenue; // subtotal + tax
+            var discount = transaction.Items.Sum(i => i.DiscountAmount);
+            var total = transaction.Revenue; // subtotal - discount + tax
 
-            // Subtotal + optional tax + total, plus the leading gap.
-            EnsureSpace(ctx, 24f + (tax > 0 ? 3 : 2) * 18f);
+            // Subtotal + optional discount + optional tax + total, plus the leading gap.
+            EnsureSpace(ctx, 24f + (2 + (tax > 0 ? 1 : 0) + (discount > 0 ? 1 : 0)) * 18f);
 
             const float labelRight = ContentRight - 120f;
             float y = ctx.Y + 24f;
@@ -322,6 +324,13 @@ namespace StockAndFlow.Services
             ctx.Text("Subtotal:", labelRight, y, 12, ctx.Regular, Ink, SKTextAlign.Right);
             ctx.Text($"${subtotal:N2}", ContentRight, y, 12, ctx.Regular, Ink, SKTextAlign.Right);
             y += 18f;
+
+            if (discount > 0)
+            {
+                ctx.Text("Discount:", labelRight, y, 12, ctx.Regular, Ink, SKTextAlign.Right);
+                ctx.Text($"-${discount:N2}", ContentRight, y, 12, ctx.Regular, Ink, SKTextAlign.Right);
+                y += 18f;
+            }
 
             if (tax > 0)
             {

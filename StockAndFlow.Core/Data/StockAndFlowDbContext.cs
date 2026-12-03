@@ -16,6 +16,7 @@ namespace StockAndFlow.Data
         public DbSet<BusinessSettings> BusinessSettings { get; set; } = null!;
         public DbSet<Customer> Customers { get; set; } = null!;
         public DbSet<BomComponent> BomComponents { get; set; } = null!;
+        public DbSet<MileageTrip> MileageTrips { get; set; } = null!;
 
         public StockAndFlowDbContext(string databasePath)
         {
@@ -105,6 +106,9 @@ namespace StockAndFlow.Data
                 entity.Property(e => e.CostPerUnit).HasColumnType("decimal(18,2)");
                 entity.Property(e => e.TaxRate).HasColumnType("decimal(5,2)");
                 entity.Property(e => e.TaxAmount).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.DiscountAmount).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                entity.Property(e => e.PlatformFee).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+                entity.Property(e => e.ShippingCost).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
 
                 // FOREIGN KEY: Configure relationship with InventoryItem
                 // Restrict delete to prevent orphaned sales (must delete sales first)
@@ -143,6 +147,7 @@ namespace StockAndFlow.Data
                 entity.Ignore(e => e.Subtotal);
                 entity.Ignore(e => e.Revenue);
                 entity.Ignore(e => e.COGS);
+                entity.Ignore(e => e.SellingCosts);
                 entity.Ignore(e => e.Profit);
                 entity.Ignore(e => e.ProfitMargin);
             });
@@ -280,6 +285,24 @@ namespace StockAndFlow.Data
 
                 entity.HasIndex(e => e.ComponentItemId)
                     .HasDatabaseName("IX_BomComponents_ComponentItemId");
+            });
+
+            // Configure MileageTrip
+            modelBuilder.Entity<MileageTrip>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.TripDate).IsRequired();
+                entity.Property(e => e.Distance).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.DistanceUnit).IsRequired().HasDefaultValue("mi");
+                entity.Property(e => e.RatePerUnit).HasColumnType("decimal(18,4)");
+                entity.Property(e => e.CreatedDate).IsRequired();
+
+                entity.HasIndex(e => e.TripDate)
+                    .HasDatabaseName("IX_MileageTrips_TripDate");
+
+                entity.Ignore(e => e.Deduction);
+                entity.Ignore(e => e.DistanceDisplay);
+                entity.Ignore(e => e.HasPurpose);
             });
         }
 

@@ -21,6 +21,21 @@ namespace StockAndFlow.Models
         public decimal Profit => Items?.Sum(i => i.Profit) ?? 0;
         public decimal ProfitMargin => Revenue > 0 ? (Profit / Revenue) * 100 : 0;
 
+        // Transaction-level view of the amounts each line carries a share of.
+        public decimal Subtotal => Items?.Sum(i => i.Subtotal) ?? 0;
+        public decimal DiscountAmount => Items?.Sum(i => i.DiscountAmount) ?? 0;
+        public decimal TaxAmount => Items?.Sum(i => i.TaxAmount) ?? 0;
+        public decimal PlatformFee => Items?.Sum(i => i.PlatformFee) ?? 0;
+        public decimal ShippingCost => Items?.Sum(i => i.ShippingCost) ?? 0;
+        public string? PaymentMethod => Items?.Select(i => i.PaymentMethod).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+        public string? SalesChannel => Items?.Select(i => i.SalesChannel).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
+        public bool HasDiscount => DiscountAmount > 0;
+        public bool HasPlatformFee => PlatformFee > 0;
+        public bool HasShippingCost => ShippingCost > 0;
+        public bool HasPaymentMethod => !string.IsNullOrWhiteSpace(PaymentMethod);
+        public bool HasSalesChannel => !string.IsNullOrWhiteSpace(SalesChannel);
+
         // Display property for item names
         public string ItemNames
         {

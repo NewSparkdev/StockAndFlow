@@ -14,6 +14,49 @@ public partial class AddEditInventoryPage : ContentPage
 		viewModel.CloseRequested += async (_, _) => await Navigation.PopModalAsync();
 		ScanSkuButton.Clicked += OnScanSkuClicked;
 		MakeBarcodeButton.Clicked += OnMakeBarcodeClicked;
+		RestorePricingChoices();
+		viewModel.PropertyChanged += (_, e) => RememberPricingChoice(e.PropertyName);
+	}
+
+	private const string FeePercentKey = "pricing_fee_percent";
+	private const string FeeFixedKey = "pricing_fee_fixed";
+	private const string TargetMarginKey = "pricing_target_margin";
+
+	/// <summary>
+	/// The fee rates and target margin describe how the seller trades, not one item, so the
+	/// last ones used carry over to the next item instead of being typed in again.
+	/// </summary>
+	private void RestorePricingChoices()
+	{
+		try
+		{
+			if (Preferences.ContainsKey(FeePercentKey))
+				_viewModel.FeePercent = (decimal)Preferences.Get(FeePercentKey, 0d);
+			if (Preferences.ContainsKey(FeeFixedKey))
+				_viewModel.FeeFixed = (decimal)Preferences.Get(FeeFixedKey, 0d);
+			if (Preferences.ContainsKey(TargetMarginKey))
+				_viewModel.TargetMarginPercent = (decimal)Preferences.Get(TargetMarginKey, 0d);
+		}
+		catch (Exception)
+		{
+			// A bad stored value only costs the convenience; the defaults stand.
+		}
+	}
+
+	private void RememberPricingChoice(string? property)
+	{
+		switch (property)
+		{
+			case nameof(AddEditInventoryViewModel.FeePercent):
+				Preferences.Set(FeePercentKey, (double)_viewModel.FeePercent);
+				break;
+			case nameof(AddEditInventoryViewModel.FeeFixed):
+				Preferences.Set(FeeFixedKey, (double)_viewModel.FeeFixed);
+				break;
+			case nameof(AddEditInventoryViewModel.TargetMarginPercent):
+				Preferences.Set(TargetMarginKey, (double)_viewModel.TargetMarginPercent);
+				break;
+		}
 	}
 
 	protected override async void OnAppearing()

@@ -24,6 +24,11 @@ namespace StockAndFlow.ViewModels
         private SaleTransaction? _lastTransaction;
         private StateTaxInfo? _selectedState;
         private ObservableCollection<StateTaxInfo> _states = new();
+        private decimal _discountAmount;
+        private decimal _platformFee;
+        private decimal _shippingCost;
+        private string _selectedSalesChannel = SaleOptions.NotSpecified;
+        private string _selectedPaymentMethod = SaleOptions.NotSpecified;
 
         public event EventHandler<bool>? CloseRequested;
         public event EventHandler<SaleTransaction>? SaleCompleted;
@@ -71,12 +76,64 @@ namespace StockAndFlow.ViewModels
             }
         }
 
+        public System.Collections.Generic.IReadOnlyList<string> SalesChannels => SaleOptions.SalesChannels;
+        public System.Collections.Generic.IReadOnlyList<string> PaymentMethods => SaleOptions.PaymentMethods;
+
+        /// <summary>Where the sale happened; drives the profit-by-channel report.</summary>
+        public string SelectedSalesChannel
+        {
+            get => _selectedSalesChannel;
+            set => SetProperty(ref _selectedSalesChannel, value ?? SaleOptions.NotSpecified);
+        }
+
+        public string SelectedPaymentMethod
+        {
+            get => _selectedPaymentMethod;
+            set => SetProperty(ref _selectedPaymentMethod, value ?? SaleOptions.NotSpecified);
+        }
+
+        /// <summary>Money taken off the whole sale for the customer.</summary>
+        public decimal DiscountAmount
+        {
+            get => _discountAmount;
+            set
+            {
+                if (SetProperty(ref _discountAmount, value))
+                    UpdateCartProperties();
+            }
+        }
+
+        /// <summary>Marketplace and payment-processing fees the seller pays on this sale.</summary>
+        public decimal PlatformFee
+        {
+            get => _platformFee;
+            set
+            {
+                if (SetProperty(ref _platformFee, value))
+                    UpdateCartProperties();
+            }
+        }
+
+        /// <summary>What the seller pays to ship this sale.</summary>
+        public decimal ShippingCost
+        {
+            get => _shippingCost;
+            set
+            {
+                if (SetProperty(ref _shippingCost, value))
+                    UpdateCartProperties();
+            }
+        }
+
         // Cart calculated properties
         public decimal CartSubtotal => AllItems.Where(i => i.IsSelected).Sum(item => item.Subtotal);
+        public bool HasDiscount => DiscountAmount > 0;
         public decimal TaxRate => SelectedState?.TaxRate ?? 0;
-        public decimal TaxAmount => CartSubtotal * (TaxRate / 100);
-        public decimal CartTotal => CartSubtotal + TaxAmount;
-        public decimal CartTotalProfit => AllItems.Where(i => i.IsSelected).Sum(item => item.ItemProfit);
+        // Tax is charged on what the customer actually pays for the goods, after the discount.
+        public decimal TaxAmount => Math.Max(0, CartSubtotal - DiscountAmount) * (TaxRate / 100);
+        public decimal CartTotal => CartSubtotal - DiscountAmount + TaxAmount;
+        public decimal CartTotalProfit =>
+            AllItems.Where(i => i.IsSelected).Sum(item => item.ItemProfit) - DiscountAmount - PlatformFee - ShippingCost;
         public int SelectedItemCount => AllItems.Count(i => i.IsSelected);
         public bool HasSelectedItems => SelectedItemCount > 0;
 
@@ -167,6 +224,7 @@ namespace StockAndFlow.ViewModels
         private void UpdateCartProperties()
         {
             OnPropertyChanged(nameof(CartSubtotal));
+            OnPropertyChanged(nameof(HasDiscount));
             OnPropertyChanged(nameof(TaxRate));
             OnPropertyChanged(nameof(TaxAmount));
             OnPropertyChanged(nameof(CartTotal));
@@ -192,6 +250,19 @@ namespace StockAndFlow.ViewModels
                 return;
             }
 
+            if (DiscountAmount < 0 || PlatformFee < 0 || ShippingCost < 0)
+            {
+                SaleFailed?.Invoke(this, "Discount, fees and shipping cost cannot be negative.");
+                return;
+            }
+
+            if (DiscountAmount > CartSubtotal)
+            {
+                SaleFailed?.Invoke(this,
+                    $"The discount ({DiscountAmount:C2}) is more than the items total ({CartSubtotal:C2}).");
+                return;
+            }
+
             try
             {
                 // Generate a transaction ID and timestamp for this multi-item sale
@@ -203,9 +274,21 @@ namespace StockAndFlow.ViewModels
                 var selectedItems = AllItems.Where(i => i.IsSelected).ToList();
                 var totalSubtotal = selectedItems.Sum(i => i.Subtotal);
 
+                // Discount, fees and shipping are entered once for the whole sale; each line
+                // stores its share so per-item profit still adds up.
+                var weights = selectedItems.Select(i => i.Subtotal).ToList();
+                var discountShares = SaleOptions.Allocate(DiscountAmount, weights);
+                var feeShares = SaleOptions.Allocate(PlatformFee, weights);
+                var shippingShares = SaleOptions.Allocate(ShippingCost, weights);
+                var paymentMethod = SaleOptions.ToStored(SelectedPaymentMethod);
+                var salesChannel = SaleOptions.ToStored(SelectedSalesChannel);
+                var recordedSales = new System.Collections.Generic.List<Sale>();
+
                 // Record each selected item as a separate sale with the same transaction ID
-                foreach (var item in selectedItems)
+                for (int index = 0; index < selectedItems.Count; index++)
                 {
+                    var item = selectedItems[index];
+
                     // Calculate proportional tax for this item
                     var itemSubtotal = item.Subtotal;
                     var itemTaxAmount = totalSubtotal > 0 ? (itemSubtotal / totalSubtotal) * TaxAmount : 0;
@@ -221,13 +304,20 @@ namespace StockAndFlow.ViewModels
                         saleDate,
                         SelectedState?.StateCode,
                         TaxRate,
-                        itemTaxAmount);
+                        itemTaxAmount,
+                        discountShares[index],
+                        feeShares[index],
+                        shippingShares[index],
+                        paymentMethod,
+                        salesChannel);
 
                     if (sale == null)
                     {
                         allSalesSucceeded = false;
                         break;
                     }
+
+                    recordedSales.Add(sale);
                 }
 
                 if (allSalesSucceeded)
@@ -240,29 +330,9 @@ namespace StockAndFlow.ViewModels
                         CustomerName = CustomerName,
                         CustomerEmail = CustomerEmail,
                         Notes = Notes,
-                        Items = selectedItems.Select(cartItem =>
-                        {
-                            // Calculate proportional tax for this item
-                            var itemSubtotal = cartItem.Subtotal;
-                            var itemTaxAmount = totalSubtotal > 0 ? (itemSubtotal / totalSubtotal) * TaxAmount : 0;
-
-                            return new Sale
-                            {
-                                Id = Guid.NewGuid(),
-                                TransactionId = transactionId,
-                                SaleDate = saleDate,
-                                ItemName = cartItem.ItemName,
-                                Quantity = cartItem.Quantity,
-                                SalePricePerUnit = cartItem.SalePricePerUnit,
-                                CostPerUnit = cartItem.CostPerUnit,
-                                CustomerName = CustomerName,
-                                CustomerEmail = CustomerEmail,
-                                Notes = Notes,
-                                TaxStateCode = SelectedState?.StateCode,
-                                TaxRate = TaxRate,
-                                TaxAmount = itemTaxAmount
-                            };
-                        }).ToList()
+                        // The sales exactly as stored, so an invoice printed now matches one
+                        // reprinted later from the sales list.
+                        Items = recordedSales
                     };
 
                     _lastTransaction = transaction;

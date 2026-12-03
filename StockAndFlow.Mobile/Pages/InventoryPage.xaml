@@ -9,9 +9,13 @@
         <SearchBar Grid.Row="0" Placeholder="Search items..." Text="{Binding SearchText}" />
 
         <Label Grid.Row="1"
-               Text="{Binding LowStockCount, StringFormat='⚠ {0} item(s) low or out of stock'}"
+               Text="{Binding LowStockCount, StringFormat='⚠ {0} item(s) low or out of stock · Reorder list ›'}"
                IsVisible="{Binding HasLowStock}"
-               TextColor="{StaticResource Warning}" FontAttributes="Bold" Padding="4,0" />
+               TextColor="{StaticResource Warning}" FontAttributes="Bold" Padding="4,6">
+            <Label.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnLowStockTapped" />
+            </Label.GestureRecognizers>
+        </Label>
 
         <RefreshView Grid.Row="2"
                      IsRefreshing="{Binding IsLoading}"

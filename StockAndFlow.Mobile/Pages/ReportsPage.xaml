@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
              xmlns:models="clr-namespace:StockAndFlow.Models;assembly=StockAndFlow.Core"
+             xmlns:vm="clr-namespace:StockAndFlow.ViewModels;assembly=StockAndFlow.Core"
              x:Class="StockAndFlow.Mobile.Pages.ReportsPage">
 
     <ScrollView>
@@ -19,6 +20,15 @@
 
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">
+                    <Label Text="Tax-year summary" Style="{StaticResource SectionTitle}" />
+                    <Label Text="Income, cost of sales and expenses by category for a whole year, ready to save as a PDF or spreadsheet for your accountant."
+                           Style="{StaticResource Caption}" />
+                    <Button Text="Open tax-year summary" Clicked="OnTaxSummaryClicked" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
                     <Label Text="Sales" Style="{StaticResource SectionTitle}" />
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Revenue" />
@@ -28,6 +38,18 @@
                         <Label Text="Cost of goods sold" />
                         <Label Grid.Column="1" Text="{Binding TotalCOGS, StringFormat='{0:C2}'}" FontAttributes="Bold" />
                     </Grid>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasSellingCosts}">
+                        <Label Text="Fees &amp; shipping" />
+                        <Label Grid.Column="1" Text="{Binding TotalSellingCosts, StringFormat='{0:C2}'}" FontAttributes="Bold" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Profit on sales" />
+                        <Label Grid.Column="1" Text="{Binding TotalSalesProfit, StringFormat='{0:C2}'}" FontAttributes="Bold" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDiscounts}">
+                        <Label Text="Discounts given" />
+                        <Label Grid.Column="1" Text="{Binding TotalDiscounts, StringFormat='{0:C2}'}" FontAttributes="Bold" />
+                    </Grid>
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Sales count" />
                         <Label Grid.Column="1" Text="{Binding TotalSalesCount}" FontAttributes="Bold" />
@@ -36,6 +58,25 @@
                         <Label Text="Avg. sale value" />
                         <Label Grid.Column="1" Text="{Binding AverageSaleValue, StringFormat='{0:C2}'}" FontAttributes="Bold" />
                     </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}" IsVisible="{Binding HasSalesByChannel}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Profit by Channel" Style="{StaticResource SectionTitle}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding SalesByChannel}" Spacing="10">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SalesChannelReport">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                    <Label Text="{Binding Channel}" />
+                                    <Label Grid.Column="1" Text="{Binding Profit, StringFormat='{0:C2}'}" FontAttributes="Bold" />
+                                    <Label Grid.Row="1" FontSize="12" TextColor="Gray" Text="{Binding Detail}" />
+                                    <Label Grid.Row="1" Grid.Column="1" FontSize="12" TextColor="Gray"
+                                           Text="{Binding ProfitMargin, StringFormat='{0:F1}% margin'}" HorizontalTextAlignment="End" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 

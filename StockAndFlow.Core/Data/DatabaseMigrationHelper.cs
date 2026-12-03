@@ -91,6 +91,14 @@ namespace StockAndFlow.Data
                 // "2.5 oz" instead of a bare "2.5". Pre-existing sales were counted.
                 await AddColumnIfNotExistsAsync(connection, "Sales", "UnitOfMeasure", "TEXT NOT NULL DEFAULT 'each'");
 
+                // True-profit fields: each line's share of the sale's discount, fees and
+                // shipping, plus where it was sold and how it was paid. Existing sales had none.
+                await AddColumnIfNotExistsAsync(connection, "Sales", "DiscountAmount", "TEXT NOT NULL DEFAULT '0'");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "PlatformFee", "TEXT NOT NULL DEFAULT '0'");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "ShippingCost", "TEXT NOT NULL DEFAULT '0'");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "PaymentMethod", "TEXT NULL");
+                await AddColumnIfNotExistsAsync(connection, "Sales", "SalesChannel", "TEXT NULL");
+
                 await CreateTableIfNotExistsAsync(connection, "Customers", @"
                     CREATE TABLE Customers (
                         Id TEXT NOT NULL PRIMARY KEY,
@@ -119,6 +127,21 @@ namespace StockAndFlow.Data
                 await AddColumnIfNotExistsAsync(connection, "BusinessSettings", "ShowEmailOnInvoice", "INTEGER NOT NULL DEFAULT 1");
                 await AddColumnIfNotExistsAsync(connection, "BusinessSettings", "ShowWebsiteOnInvoice", "INTEGER NOT NULL DEFAULT 1");
                 await AddColumnIfNotExistsAsync(connection, "BusinessSettings", "ShowTaxIdOnInvoice", "INTEGER NOT NULL DEFAULT 1");
+
+                // Mileage log
+                await CreateTableIfNotExistsAsync(connection, "MileageTrips", @"
+                    CREATE TABLE MileageTrips (
+                        Id TEXT NOT NULL PRIMARY KEY,
+                        TripDate TEXT NOT NULL,
+                        Distance TEXT NOT NULL,
+                        DistanceUnit TEXT NOT NULL DEFAULT 'mi',
+                        RatePerUnit TEXT NOT NULL DEFAULT '0',
+                        Purpose TEXT NULL,
+                        Destination TEXT NULL,
+                        Notes TEXT NULL,
+                        CreatedDate TEXT NOT NULL
+                    )");
+                await CreateIndexIfNotExistsAsync(connection, "IX_MileageTrips_TripDate", "MileageTrips", "TripDate");
 
                 Log.Information("Database schema updates completed successfully");
             }
