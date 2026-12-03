@@ -148,6 +148,7 @@ namespace StockAndFlow.ViewModels
                     OnPropertyChanged(nameof(ProfitMarginPercentage));
                     OnPropertyChanged(nameof(ProfitSummary));
                     OnPropertyChanged(nameof(IsValid));
+                    OnPricingChanged();
                 }
             }
         }
@@ -163,6 +164,7 @@ namespace StockAndFlow.ViewModels
                     OnPropertyChanged(nameof(ProfitMarginPercentage));
                     OnPropertyChanged(nameof(ProfitSummary));
                     OnPropertyChanged(nameof(IsValid));
+                    OnPricingChanged();
                 }
             }
         }
@@ -202,6 +204,7 @@ namespace StockAndFlow.ViewModels
                     OnPropertyChanged(nameof(CostHelpText));
                     OnPropertyChanged(nameof(PriceHelpText));
                     OnPropertyChanged(nameof(ProfitSummary));
+                    OnPricingChanged();
                 }
             }
         }
@@ -219,7 +222,10 @@ namespace StockAndFlow.ViewModels
             set
             {
                 if (SetProperty(ref _isSellable, value))
+                {
                     OnPropertyChanged(nameof(SellableHint));
+                    OnPropertyChanged(nameof(ShowPricingHelp));
+                }
             }
         }
 
@@ -335,6 +341,180 @@ namespace StockAndFlow.ViewModels
             ? $"Profit per {Unit} sold: {ProfitMarginPerUnit:C2}"
             : $"Profit on each one sold: {ProfitMarginPerUnit:C2}";
 
+        // ---- Pricing help ---------------------------------------------------------------
+        // Shows what the selling price leaves once a marketplace or card processor has taken
+        // its share, and what price would reach the margin the seller is aiming for. Nothing
+        // here is saved with the item; the page remembers the choices between visits.
+
+        private FeePreset _selectedFeePreset = PricingAdvisor.NoFees;
+        private decimal _feePercent;
+        private decimal _feeFixed;
+        private decimal _targetMarginPercent = PricingAdvisor.DefaultTargetMargin;
+        private bool _applyingPreset;
+
+        public IReadOnlyList<FeePreset> FeePresets => PricingAdvisor.Presets;
+
+        /// <summary>Supplies that are never sold have no price to advise on.</summary>
+        public bool ShowPricingHelp => IsSellable;
+
+        /// <summary>Choosing a preset fills in its rates; "My own rates" leaves them alone.</summary>
+        public FeePreset SelectedFeePreset
+        {
+            get => _selectedFeePreset;
+            set
+            {
+                if (value == null || !SetProperty(ref _selectedFeePreset, value))
+                    return;
+                if (value == PricingAdvisor.Custom)
+                    return;
+
+                _applyingPreset = true;
+                FeePercent = value.Percent;
+                FeeFixed = value.Fixed;
+                _applyingPreset = false;
+            }
+        }
+
+        public decimal FeePercent
+        {
+            get => _feePercent;
+            set
+            {
+                if (SetProperty(ref _feePercent, value))
+                    OnFeeEdited();
+            }
+        }
+
+        public decimal FeeFixed
+        {
+            get => _feeFixed;
+            set
+            {
+                if (SetProperty(ref _feeFixed, value))
+                    OnFeeEdited();
+            }
+        }
+
+        public decimal TargetMarginPercent
+        {
+            get => _targetMarginPercent;
+            set
+            {
+                if (SetProperty(ref _targetMarginPercent, value))
+                    OnPricingChanged();
+            }
+        }
+
+        /// <summary>Typing a rate that no longer matches the chosen preset makes it the seller's own.</summary>
+        private void OnFeeEdited()
+        {
+            if (!_applyingPreset)
+                SelectedFeePreset = PricingAdvisor.PresetMatching(FeePercent, FeeFixed);
+            OnPricingChanged();
+        }
+
+        private void OnPricingChanged()
+        {
+            OnPropertyChanged(nameof(FeesAtPrice));
+            OnPropertyChanged(nameof(KeepAfterFees));
+            OnPropertyChanged(nameof(MarginAfterFees));
+            OnPropertyChanged(nameof(PricingSummary));
+            OnPropertyChanged(nameof(PricingWarning));
+            OnPropertyChanged(nameof(HasPricingWarning));
+            OnPropertyChanged(nameof(SuggestedPrice));
+            OnPropertyChanged(nameof(SuggestionText));
+            OnPropertyChanged(nameof(CanApplySuggestedPrice));
+        }
+
+        private bool HasFees => FeePercent > 0 || FeeFixed > 0;
+        private string PerUnitWords => IsMeasured ? $"per {Unit}" : "on each one sold";
+
+        public decimal FeesAtPrice => PricingAdvisor.Fees(SalePrice, FeePercent, FeeFixed);
+        public decimal KeepAfterFees => PricingAdvisor.Keep(SalePrice, CostPerUnit, FeePercent, FeeFixed);
+        public decimal MarginAfterFees => PricingAdvisor.MarginPercent(SalePrice, CostPerUnit, FeePercent, FeeFixed);
+
+        public string PricingSummary
+        {
+            get
+            {
+                if (SalePrice <= 0)
+                    return "Enter a selling price to see what you keep.";
+
+                return HasFees
+                    ? $"At {SalePrice:C2}: fees {FeesAtPrice:C2}, cost {CostPerUnit:C2}. You keep {KeepAfterFees:C2} {PerUnitWords} ({MarginAfterFees:0.#}% margin)."
+                    : $"At {SalePrice:C2}: cost {CostPerUnit:C2}. You keep {KeepAfterFees:C2} {PerUnitWords} ({MarginAfterFees:0.#}% margin).";
+            }
+        }
+
+        public string PricingWarning
+        {
+            get
+            {
+                if (SalePrice <= 0)
+                    return string.Empty;
+                if (CostPerUnit <= 0)
+                    return "No cost is entered, so the margin looks better than it is.";
+                if (SalePrice < CostPerUnit)
+                    return "This price is below your cost.";
+                if (KeepAfterFees < 0)
+                {
+                    var breakEven = PricingAdvisor.BreakEvenPrice(CostPerUnit, FeePercent, FeeFixed);
+                    return breakEven.HasValue
+                        ? $"After fees you lose money at this price. You break even at {breakEven.Value:C2}."
+                        : "After fees you lose money at this price.";
+                }
+                return string.Empty;
+            }
+        }
+
+        public bool HasPricingWarning => PricingWarning.Length > 0;
+
+        /// <summary>The price that reaches the target margin, or null when none can or there is no cost to work from.</summary>
+        public decimal? SuggestedPrice => CostPerUnit > 0
+            ? PricingAdvisor.PriceForMargin(CostPerUnit, FeePercent, FeeFixed, TargetMarginPercent)
+            : null;
+
+        public string SuggestionText
+        {
+            get
+            {
+                if (CostPerUnit <= 0)
+                    return "Enter your cost to get a suggested price.";
+                if (TargetMarginPercent < 0)
+                    return "Enter a target margin of 0 or more.";
+
+                var price = SuggestedPrice;
+                if (!price.HasValue)
+                    return $"No price can keep {TargetMarginPercent:0.#}% once fees of {FeePercent:0.##}% are taken. Try a lower target.";
+
+                var keep = PricingAdvisor.Keep(price.Value, CostPerUnit, FeePercent, FeeFixed);
+                return $"To keep {TargetMarginPercent:0.#}%, charge {price.Value:C2}. You would keep {keep:C2} {PerUnitWords}.";
+            }
+        }
+
+        public bool CanApplySuggestedPrice => SuggestedPrice.HasValue && SuggestedPrice.Value != SalePrice;
+
+        public string PricingHelpText =>
+            "This works out what a sale really leaves you.\n\n" +
+            "WHERE YOU SELL IT\n" +
+            "Marketplaces and card readers take a share of each sale. Pick one to fill in typical US rates, " +
+            "then change the two numbers to match your own account — rates differ by plan, category and country.\n\n" +
+            "The flat fee is charged once per order, so this assumes a customer buys one. " +
+            "Offsite ads, currency conversion and postage are not included.\n\n" +
+            "MARGIN\n" +
+            "The share of the selling price you keep after fees and your cost. " +
+            "Sell for $20, pay $2 in fees and $8 in cost: you keep $10, a 50% margin.\n\n" +
+            "TARGET MARGIN\n" +
+            "Enter the margin you want and the app works out the price that gets you there. " +
+            "Tap \"Use this price\" to put it in the Selling price box.\n\n" +
+            "None of this is saved with the item. It only helps you choose the price.";
+
+        private void ApplySuggestedPrice()
+        {
+            if (SuggestedPrice.HasValue)
+                SalePrice = SuggestedPrice.Value;
+        }
+
         public string? Supplier
         {
             get => _supplier;
@@ -375,6 +555,7 @@ namespace StockAndFlow.ViewModels
         public ICommand CancelCommand { get; }
         public ICommand BrowseImageCommand { get; }
         public ICommand AddBomComponentCommand { get; }
+        public ICommand ApplySuggestedPriceCommand { get; private set; } = null!;
 
         // Constructor for adding a new item
         public AddEditInventoryViewModel(
@@ -395,6 +576,7 @@ namespace StockAndFlow.ViewModels
             CancelCommand = new RelayCommand(Cancel);
             BrowseImageCommand = new RelayCommand(async () => await BrowseImageAsync());
             AddBomComponentCommand = new RelayCommand(AddBomComponent, () => CanAddComponent);
+            ApplySuggestedPriceCommand = new RelayCommand(ApplySuggestedPrice, () => CanApplySuggestedPrice);
         }
 
         // Constructor for editing an existing item
@@ -431,6 +613,7 @@ namespace StockAndFlow.ViewModels
             CancelCommand = new RelayCommand(Cancel);
             BrowseImageCommand = new RelayCommand(async () => await BrowseImageAsync());
             AddBomComponentCommand = new RelayCommand(AddBomComponent, () => CanAddComponent);
+            ApplySuggestedPriceCommand = new RelayCommand(ApplySuggestedPrice, () => CanApplySuggestedPrice);
         }
 
         public async Task InitializeAsync()

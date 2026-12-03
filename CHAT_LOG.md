@@ -888,6 +888,54 @@ Items 3 and 4 from the competitor scan. Branch is stacked on `feature/true-profi
 - **Emulator trick**: `adb shell "setprop debug.mono.env 'SEED_DEMO_DATA=1|GRANT_PRO_FOR_SCREENSHOTS=1'"`
   unlocks Pro on a Debug build (quote it — the device shell eats the `|`). Clear it after.
 
+### 4.31 Pricing help + mileage log (2026-12-02, branch `feature/pricing-mileage`)
+Items 5 and 6 from the competitor scan. Branch is stacked on `feature/reorder-tax-report`.
+**Not committed yet.**
+- **Pricing help** (`PricingAdvisor` in Core, properties on `AddEditInventoryViewModel`, a
+  card on `AddEditInventoryPage` under the cost/price fields; hidden for supplies that
+  aren't sold). Pick where you sell to fill in a fee percentage and a flat fee per order,
+  both editable; it shows fees, what you keep and the margin at the current price, warns
+  when the price is below cost or loses money after fees (with the break-even price), and
+  suggests the lowest price that reaches a target margin, with "Use this price".
+  Margin = share of the selling price kept after fees and cost.
+  Presets are **typical US rates as of late 2026, one item per order**: card reader
+  2.6% + $0.15, Etsy 9.5% + $0.45 (6.5% + 3% + $0.25 + $0.20 listing), eBay 13.6% + $0.40,
+  Shopify 2.9% + $0.30, PayPal 3.49% + $0.49. They came from a web check, mostly
+  third-party pages, and will drift — **review them before each release**.
+  Nothing is stored on the item (no schema change); the page keeps the last fee rates and
+  target margin in Preferences (`pricing_fee_percent`, `pricing_fee_fixed`,
+  `pricing_target_margin`). Free on every tier.
+- **Mileage log** (`MileageTrip`, `MileageService`, `MileagePage`, `MileageTripPage`):
+  date, distance (mi or km), purpose, destination, rate, notes; deduction = distance × the
+  rate saved on the trip. "There and back" doubles the distance on a new trip. The rate
+  starts at the US standard business rate for the trip's date and follows the date until
+  the user types their own; kilometres have no built-in rate. Opened from a "Mileage"
+  action on Expenses and a Settings row. Free on every tier.
+  Rates table in `MileageService.UsBusinessRates`: 2022 58.5¢/62.5¢, 2023 65.5¢, 2024 67¢,
+  2025 70¢, 2026 72.5¢ to 30 Jun and 76¢ from 1 Jul (the mid-2026 rise is from the Journal
+  of Accountancy, not read off irs.gov). Dates after `RatesKnownThrough` (31 Dec 2026)
+  reuse the last rate and the screen says so — **add each new year's rate when the IRS
+  announces it**.
+- **Tax-year summary**: the year's mileage deduction is an expense line, "Vehicle mileage",
+  included in total expenses, net profit and the quarter/month figures, with a note (and a
+  "Mileage" sheet in the workbook). It is **not** in the Reports screen or dashboard, which
+  only count money spent.
+- **Excel export/import**: new "Mileage" sheet, matched by ID on import; older workbooks
+  without the sheet still import.
+- **Schema**: new `MileageTrips` table. Created by `SQLiteDataService` (`CREATE TABLE IF NOT
+  EXISTS`, so upgrades get it on next launch) and by `DatabaseMigrationHelper`; added to
+  `StockAndFlowDbContext` and the **EF compiled model regenerated**.
+- **Verified**: 56 new tests (`PricingAdvisorTests`, `MileageTests`, including a real SQLite
+  round trip and the table being added to a database without it); 290 pass in all,
+  performance tests excluded. Emulator (API 35, over existing data): pricing card with a
+  preset, own rates, "Use this price", choices remembered on the next item; mileage add,
+  validation, unit switch, rate following the date, year picker, edit, delete; tax summary
+  net profit lower by exactly the deduction. Android and WPF build.
+- **Not done / not verified**: iOS not built locally (both features are plain MAUI, no
+  platform code); the spreadsheet import of a Mileage sheet was not exercised on a device;
+  backup/restore does not tell an open mileage page to reload (it reloads when shown);
+  no odometer readings, no multiple vehicles, no GPS tracking; WPF has no UI for either.
+
 ---
 
 ## 5. Bugs found & fixed during emulator testing

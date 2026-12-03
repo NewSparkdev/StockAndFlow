@@ -90,6 +90,15 @@ namespace StockAndFlow.Services
 
         public decimal InventoryValueNow { get; set; }
 
+        /// <summary>
+        /// Business trips from the mileage log. Their deduction is already one of the
+        /// <see cref="Expenses"/> lines, under <see cref="TaxReportService.MileageLabel"/>.
+        /// </summary>
+        public List<MileageTrip> MileageTrips { get; set; } = new();
+        public decimal MileageDeduction { get; set; }
+        public string MileageDistance { get; set; } = string.Empty;
+        public bool HasMileage => MileageTrips.Count > 0;
+
         public List<string> Notes { get; set; } = new();
 
         public bool IsEmpty => SalesCount == 0 && ExpenseCount == 0 && InventoryLosses == 0;
@@ -110,6 +119,7 @@ namespace StockAndFlow.Services
     public class TaxReportService
     {
         public const string InventoryPurchaseCategory = "Inventory Purchase";
+        public const string MileageLabel = "Vehicle mileage";
         public const string Disclaimer =
             "This summary is built from the records in Stock & Flow. It is not tax advice — check it with an accountant or your tax authority's guidance before filing.";
 
@@ -128,6 +138,8 @@ namespace StockAndFlow.Services
                 years.Add(sale.SaleDate.Year);
             foreach (var expense in await _dataService.GetAllAsync<Expense>())
                 years.Add(expense.ExpenseDate.Year);
+            foreach (var trip in await _dataService.GetAllAsync<MileageTrip>())
+                years.Add(trip.TripDate.Year);
             return years.OrderByDescending(y => y).ToList();
         }
 
@@ -148,6 +160,11 @@ namespace StockAndFlow.Services
                 .Where(a => a.IsLoss && a.AdjustmentDate >= start && a.AdjustmentDate < end)
                 .OrderBy(a => a.AdjustmentDate)
                 .ToList();
+            var trips = (await _dataService.GetAllAsync<MileageTrip>())
+                .Where(t => t.TripDate >= start && t.TripDate < end)
+                .OrderBy(t => t.TripDate)
+                .ToList();
+            var mileage = MileageService.Summarize(trips);
             var business = (await _dataService.GetAllAsync<BusinessSettings>()).FirstOrDefault();
             var inventory = (await _dataService.GetAllAsync<InventoryItem>()).Where(i => !i.IsDeleted);
 
@@ -160,6 +177,9 @@ namespace StockAndFlow.Services
                 Sales = sales,
                 ExpenseRecords = expenses,
                 LossRecords = losses,
+                MileageTrips = trips,
+                MileageDeduction = mileage.Deduction,
+                MileageDistance = mileage.DistanceDisplay,
 
                 GrossSales = sales.Sum(s => s.Subtotal),
                 Discounts = sales.Sum(s => s.DiscountAmount),
@@ -176,6 +196,10 @@ namespace StockAndFlow.Services
                 .GroupBy(e => string.IsNullOrWhiteSpace(e.Category) ? "Uncategorized" : e.Category.Trim(),
                     StringComparer.OrdinalIgnoreCase)
                 .Select(g => new TaxAmountLine { Label = g.Key, Count = g.Count(), Amount = g.Sum(e => e.Amount) })
+                // The mileage deduction is not a cash expense, but it is claimed alongside them.
+                .Concat(trips.Count == 0
+                    ? Enumerable.Empty<TaxAmountLine>()
+                    : new[] { new TaxAmountLine { Label = MileageLabel, Count = trips.Count, Amount = mileage.Deduction } })
                 .OrderByDescending(l => l.Amount)
                 .ThenBy(l => l.Label, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -189,7 +213,8 @@ namespace StockAndFlow.Services
                     CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedMonthName(month),
                     sales.Where(s => s.SaleDate.Month == month),
                     expenses.Where(e => e.ExpenseDate.Month == month),
-                    losses.Where(a => a.AdjustmentDate.Month == month)))
+                    losses.Where(a => a.AdjustmentDate.Month == month),
+                    trips.Where(t => t.TripDate.Month == month)))
                 .ToList();
 
             report.Quarters = Enumerable.Range(1, 4)
@@ -197,7 +222,8 @@ namespace StockAndFlow.Services
                     $"Q{quarter}",
                     sales.Where(s => QuarterOf(s.SaleDate) == quarter),
                     expenses.Where(e => QuarterOf(e.ExpenseDate) == quarter),
-                    losses.Where(a => QuarterOf(a.AdjustmentDate) == quarter)))
+                    losses.Where(a => QuarterOf(a.AdjustmentDate) == quarter),
+                    trips.Where(t => QuarterOf(t.TripDate) == quarter)))
                 .ToList();
 
             report.PaymentMethods = sales
@@ -223,14 +249,14 @@ namespace StockAndFlow.Services
                 .OrderByDescending(l => l.Amount)
                 .ToList();
 
-            AddNotes(report, sales);
+            AddNotes(report, sales, mileage);
             return report;
         }
 
         private static int QuarterOf(DateTime date) => (date.Month - 1) / 3 + 1;
 
         private static TaxPeriodLine BuildPeriod(string label, IEnumerable<Sale> sales, IEnumerable<Expense> expenses,
-            IEnumerable<InventoryAdjustment> losses)
+            IEnumerable<InventoryAdjustment> losses, IEnumerable<MileageTrip> trips)
         {
             var line = new TaxPeriodLine { Label = label };
             foreach (var sale in sales)
@@ -239,11 +265,11 @@ namespace StockAndFlow.Services
                 line.SalesTax += sale.TaxAmount;
                 line.Costs += sale.COGS + sale.SellingCosts;
             }
-            line.Costs += expenses.Sum(e => e.Amount) + losses.Sum(a => a.TotalCost);
+            line.Costs += expenses.Sum(e => e.Amount) + losses.Sum(a => a.TotalCost) + trips.Sum(t => t.Deduction);
             return line;
         }
 
-        private static void AddNotes(TaxYearReport report, List<Sale> sales)
+        private static void AddNotes(TaxYearReport report, List<Sale> sales, MileageSummary mileage)
         {
             if (report.SalesTaxCollected > 0)
             {
@@ -255,6 +281,15 @@ namespace StockAndFlow.Services
             {
                 report.Notes.Add(
                     $"{report.InventoryPurchaseExpenses:C2} of expenses are filed under \"{TaxReportService.InventoryPurchaseCategory}\", and the items sold also carry a cost of {report.CostOfGoodsSold:C2}. If those expenses paid for the same stock, that cost is counted twice. Without them, net profit is {report.NetProfitWithoutInventoryPurchases:C2}.");
+            }
+
+            if (report.HasMileage)
+            {
+                var note =
+                    $"{mileage.TripCount} business trip(s) covering {mileage.DistanceDisplay} are included under expenses as \"{MileageLabel}\", worth {mileage.Deduction:C2} at the rate recorded on each trip. It is a deduction, not money spent, so the Reports screen in the app leaves it out. If you claim mileage at a per-mile rate, don't also claim fuel, repairs or insurance for the same vehicle.";
+                if (mileage.TripsWithoutPurpose > 0)
+                    note += $" {mileage.TripsWithoutPurpose} trip(s) have no purpose recorded.";
+                report.Notes.Add(note);
             }
 
             var withoutCost = sales.Count(s => s.CostPerUnit <= 0);
@@ -421,6 +456,28 @@ namespace StockAndFlow.Services
             }
             FormatMoney(salesSheet, 4, 9);
             salesSheet.Column(1).Style.DateFormat.Format = "yyyy-mm-dd";
+
+            if (report.HasMileage)
+            {
+                var mileageSheet = workbook.Worksheets.Add("Mileage");
+                WriteHeader(mileageSheet, "Date", "Purpose", "Destination", "Distance", "Unit", "Rate", "Deduction", "Notes");
+                var tripRow = 2;
+                foreach (var trip in report.MileageTrips)
+                {
+                    mileageSheet.Cell(tripRow, 1).Value = trip.TripDate.Date;
+                    mileageSheet.Cell(tripRow, 2).Value = trip.Purpose ?? string.Empty;
+                    mileageSheet.Cell(tripRow, 3).Value = trip.Destination ?? string.Empty;
+                    mileageSheet.Cell(tripRow, 4).Value = trip.Distance;
+                    mileageSheet.Cell(tripRow, 5).Value = trip.DistanceUnit;
+                    mileageSheet.Cell(tripRow, 6).Value = trip.RatePerUnit;
+                    mileageSheet.Cell(tripRow, 7).Value = trip.Deduction;
+                    mileageSheet.Cell(tripRow, 8).Value = trip.Notes ?? string.Empty;
+                    tripRow++;
+                }
+                mileageSheet.Column(6).Style.NumberFormat.Format = "0.000";
+                FormatMoney(mileageSheet, 7, 7);
+                mileageSheet.Column(1).Style.DateFormat.Format = "yyyy-mm-dd";
+            }
 
             if (report.LossRecords.Count > 0)
             {

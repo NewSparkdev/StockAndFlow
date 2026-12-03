@@ -11,7 +11,7 @@ namespace StockAndFlow.Data.CompiledModels
     public partial class StockAndFlowDbContextModel
     {
         private StockAndFlowDbContextModel()
-            : base(skipDetectChanges: false, modelId: new Guid("e3bb6998-eb2f-4492-a2e2-cf63ea605436"), entityTypeCount: 7)
+            : base(skipDetectChanges: false, modelId: new Guid("76ec0beb-6778-432a-999b-1198c53d1750"), entityTypeCount: 8)
         {
         }
 
@@ -23,6 +23,7 @@ namespace StockAndFlow.Data.CompiledModels
             var expense = ExpenseEntityType.Create(this);
             var inventoryAdjustment = InventoryAdjustmentEntityType.Create(this);
             var inventoryItem = InventoryItemEntityType.Create(this);
+            var mileageTrip = MileageTripEntityType.Create(this);
             var sale = SaleEntityType.Create(this);
 
             BomComponentEntityType.CreateForeignKey1(bomComponent, inventoryItem);
@@ -38,6 +39,7 @@ namespace StockAndFlow.Data.CompiledModels
             ExpenseEntityType.CreateAnnotations(expense);
             InventoryAdjustmentEntityType.CreateAnnotations(inventoryAdjustment);
             InventoryItemEntityType.CreateAnnotations(inventoryItem);
+            MileageTripEntityType.CreateAnnotations(mileageTrip);
             SaleEntityType.CreateAnnotations(sale);
 
             AddAnnotation("ProductVersion", "10.0.10");

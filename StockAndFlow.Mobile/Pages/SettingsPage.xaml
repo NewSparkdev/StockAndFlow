@@ -143,6 +143,22 @@
                 </Border.GestureRecognizers>
             </Border>
 
+            <Border Style="{StaticResource SettingsRow}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Grid.Column="0" Style="{StaticResource IconChip}">
+                        <Image Source="settings_business.png" Style="{StaticResource RowIcon}" />
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                        <Label Text="Mileage Log" Style="{StaticResource RowTitle}" />
+                        <Label Text="Business trips and their tax deduction" Style="{StaticResource RowSubtitle}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Style="{StaticResource Chevron}" />
+                </Grid>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnMileageLogTapped" />
+                </Border.GestureRecognizers>
+            </Border>
+
             <!-- DATA -->
             <Label Text="DATA" Style="{StaticResource SectionHeader}" />
 

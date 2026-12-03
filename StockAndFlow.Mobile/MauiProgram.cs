@@ -68,6 +68,7 @@ public static class MauiProgram
 		services.AddSingleton<BackupService>();
 		services.AddSingleton<ReorderService>();
 		services.AddSingleton<TaxReportService>();
+		services.AddSingleton<MileageService>();
 		services.AddSingleton<BusinessSettingsService>();
 		services.AddSingleton<InvoiceService>();
 		services.AddSingleton<InventoryAdjustmentService>();

@@ -60,6 +60,10 @@ namespace StockAndFlow.Services
             var expSheet = workbook.Worksheets.Add("Expenses");
             CreateExpensesSheet(expSheet, expenses);
 
+            // Create Mileage sheet
+            var mileageSheet = workbook.Worksheets.Add("Mileage");
+            CreateMileageSheet(mileageSheet, await _dataService.GetAllAsync<MileageTrip>());
+
             // Create Instructions sheet
             var instrSheet = workbook.Worksheets.Add("Instructions");
             CreateInstructionsSheet(instrSheet);
@@ -211,6 +215,92 @@ namespace StockAndFlow.Services
             sheet.Columns().AdjustToContents();
         }
 
+        private void CreateMileageSheet(IXLWorksheet sheet, List<MileageTrip> trips)
+        {
+            var headers = new[] { "ID", "Trip Date", "Distance", "Unit", "Rate", "Deduction", "Purpose", "Destination", "Notes" };
+            for (var i = 0; i < headers.Length; i++)
+                sheet.Cell(1, i + 1).Value = headers[i];
+
+            var headerRange = sheet.Range(1, 1, 1, headers.Length);
+            headerRange.Style.Font.Bold = true;
+            headerRange.Style.Fill.BackgroundColor = XLColor.LightSteelBlue;
+            headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            int row = 2;
+            foreach (var trip in trips.OrderByDescending(t => t.TripDate))
+            {
+                sheet.Cell(row, 1).Value = trip.Id.ToString();
+                sheet.Cell(row, 2).Value = trip.TripDate.Date;
+                sheet.Cell(row, 3).Value = trip.Distance;
+                sheet.Cell(row, 4).Value = trip.DistanceUnit;
+                sheet.Cell(row, 5).Value = trip.RatePerUnit;
+                sheet.Cell(row, 6).Value = trip.Deduction;
+                sheet.Cell(row, 7).Value = trip.Purpose ?? "";
+                sheet.Cell(row, 8).Value = trip.Destination ?? "";
+                sheet.Cell(row, 9).Value = trip.Notes ?? "";
+                row++;
+            }
+
+            sheet.Column(2).Style.NumberFormat.Format = "yyyy-mm-dd";
+            sheet.Column(5).Style.NumberFormat.Format = "0.000";
+            sheet.Column(6).Style.NumberFormat.Format = "#,##0.00";
+            sheet.Columns().AdjustToContents();
+        }
+
+        /// <summary>
+        /// Trips are matched by ID, so re-importing an export updates rather than duplicates.
+        /// The Deduction column is ignored: it is always distance × rate.
+        /// </summary>
+        private async Task<(int Added, int Updated)> ImportMileageSheet(IXLWorksheet sheet)
+        {
+            int added = 0, updated = 0;
+            var existing = (await _dataService.GetAllAsync<MileageTrip>()).ToDictionary(t => t.Id);
+
+            foreach (var row in sheet.RowsUsed().Skip(1))
+            {
+                if (row.Cell(3).IsEmpty() || !row.Cell(3).TryGetValue<double>(out var distance) || distance <= 0)
+                    continue;
+
+                var unit = row.Cell(4).GetString().Trim();
+                var trip = new MileageTrip
+                {
+                    TripDate = row.Cell(2).GetDateTime().Date,
+                    Distance = (decimal)distance,
+                    DistanceUnit = string.Equals(unit, MileageService.Kilometers, StringComparison.OrdinalIgnoreCase)
+                        ? MileageService.Kilometers
+                        : MileageService.Miles,
+                    RatePerUnit = row.Cell(5).TryGetValue<double>(out var rate) && rate > 0 ? (decimal)rate : 0m,
+                    Purpose = NullIfBlank(row.Cell(7).GetString()),
+                    Destination = NullIfBlank(row.Cell(8).GetString()),
+                    Notes = NullIfBlank(row.Cell(9).GetString())
+                };
+
+                if (Guid.TryParse(row.Cell(1).GetString(), out var id))
+                {
+                    trip.Id = id;
+                    if (existing.TryGetValue(id, out var old))
+                    {
+                        trip.CreatedDate = old.CreatedDate;
+                        updated++;
+                    }
+                    else
+                    {
+                        added++;
+                    }
+                }
+                else
+                {
+                    added++;
+                }
+
+                await _dataService.SaveAsync(trip);
+            }
+
+            return (added, updated);
+        }
+
+        private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
         private void CreateExpensesSheet(IXLWorksheet sheet, List<Expense> expenses)
         {
             // Headers
@@ -354,6 +444,14 @@ namespace StockAndFlow.Services
                     var expResult = await ImportExpensesSheet(workbook.Worksheet("Expenses"));
                     result.ExpensesAdded = expResult.Added;
                     result.ExpensesUpdated = expResult.Updated;
+                }
+
+                // Import Mileage (absent from spreadsheets exported before the mileage log)
+                if (workbook.Worksheets.Contains("Mileage"))
+                {
+                    var mileageResult = await ImportMileageSheet(workbook.Worksheet("Mileage"));
+                    result.MileageAdded = mileageResult.Added;
+                    result.MileageUpdated = mileageResult.Updated;
                 }
 
                 // Commit transaction before recording import history
@@ -775,6 +873,8 @@ namespace StockAndFlow.Services
         public int SalesUpdated { get; set; }
         public int ExpensesAdded { get; set; }
         public int ExpensesUpdated { get; set; }
+        public int MileageAdded { get; set; }
+        public int MileageUpdated { get; set; }
 
         public string GetSummary()
         {
@@ -782,6 +882,8 @@ namespace StockAndFlow.Services
             summary += $"Inventory: {InventoryAdded} added, {InventoryUpdated} updated\n";
             summary += $"Sales: {SalesAdded} added\n";
             summary += $"Expenses: {ExpensesAdded} added\n";
+            if (MileageAdded + MileageUpdated > 0)
+                summary += $"Mileage trips: {MileageAdded} added, {MileageUpdated} updated\n";
             return summary;
         }
     }

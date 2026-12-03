@@ -75,6 +75,13 @@ public partial class SettingsPage : ContentPage
 			new ReorderListPage(IPlatformApplication.Current!.Services)));
 	}
 
+	private async void OnMileageLogTapped(object? sender, TappedEventArgs e)
+	{
+		// Record keeping is free on every plan.
+		await Navigation.PushModalAsync(new NavigationPage(
+			new MileagePage(IPlatformApplication.Current!.Services)));
+	}
+
 	private async void OnTaxSummaryTapped(object? sender, TappedEventArgs e)
 	{
 		// Part of advanced reports. The raw data is always free through the Excel export.

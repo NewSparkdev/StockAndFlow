@@ -69,6 +69,7 @@ namespace StockAndFlow.Data
             { typeof(BusinessSettings), "BusinessSettings" },
             { typeof(Customer), "Customers" },
             { typeof(BomComponent), "BomComponents" },
+            { typeof(MileageTrip), "MileageTrips" },
         };
 
         private static readonly Dictionary<Type, PropertyInfo[]> _propertyCache = new();
@@ -287,6 +288,19 @@ namespace StockAndFlow.Data
                     DefaultTaxStateCode TEXT,
                     LogoPath TEXT,
                     LastModified TEXT NOT NULL
+                )",
+                // Mileage log. IF NOT EXISTS makes this the upgrade path too: databases from
+                // before the feature gain the table the next time the app starts.
+                @"CREATE TABLE IF NOT EXISTS MileageTrips (
+                    Id TEXT NOT NULL PRIMARY KEY,
+                    TripDate TEXT NOT NULL,
+                    Distance TEXT NOT NULL,
+                    DistanceUnit TEXT NOT NULL DEFAULT 'mi',
+                    RatePerUnit TEXT NOT NULL DEFAULT '0',
+                    Purpose TEXT,
+                    Destination TEXT,
+                    Notes TEXT,
+                    CreatedDate TEXT NOT NULL
                 )",
             };
 

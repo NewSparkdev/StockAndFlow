@@ -149,6 +149,8 @@ public class TaxReportPage : ContentPage
 		foreach (var line in report.Expenses)
 			expenseStack.Add(PageParts.Row($"{line.Label} ({line.Count})", $"{line.Amount:C2}"));
 		expenseStack.Add(PageParts.Row("Total expenses", $"{report.TotalExpenses:C2}", bold: true));
+		if (report.HasMileage)
+			expenseStack.Add(PageParts.Caption($"{TaxReportService.MileageLabel} is {report.MileageDistance} from the mileage log, at the rate saved on each trip."));
 		_body.Add(expenses);
 
 		var profitColor = report.NetProfit < 0 ? Color.FromArgb("#E5484D") : null;
