@@ -55,6 +55,42 @@ namespace StockAndFlow.Services
             }
         }
 
+        /// <summary>
+        /// Records several adjustments as one step (a stock count): all of them are saved
+        /// and applied to their items, or none are. Listeners are told once at the end.
+        /// </summary>
+        public async Task RecordAdjustmentsAsync(IReadOnlyCollection<InventoryAdjustment> adjustments)
+        {
+            if (adjustments.Count == 0)
+                return;
+
+            using var transaction = await _dataService.BeginTransactionAsync();
+            try
+            {
+                foreach (var adjustment in adjustments)
+                {
+                    var item = await _dataService.GetByIdAsync<InventoryItem>(adjustment.InventoryItemId);
+                    if (item == null)
+                        continue; // Removed since the count; there is nothing to correct.
+
+                    await _dataService.SaveAsync(adjustment);
+                    item.QuantityOnHand += adjustment.QuantityChange;
+                    item.LastModifiedDate = DateTime.Now;
+                    await _dataService.SaveAsync(item);
+                }
+
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+
+            _inventoryService.NotifyDataReplaced();
+            AdjustmentRecorded?.Invoke(this, EventArgs.Empty);
+        }
+
         public async Task<List<InventoryAdjustment>> GetAllAdjustmentsAsync()
         {
             return await _dataService.GetAllAsync<InventoryAdjustment>();

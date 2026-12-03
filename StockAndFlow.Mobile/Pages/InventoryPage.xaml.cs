@@ -15,6 +15,7 @@ public partial class InventoryPage : ContentView, ISectionView
 		_viewModel = viewModel;
 		Actions = new[]
 		{
+			new NavAction("Count", new Command(async () => await StockCountPage.OpenAsync())),
 			new NavAction("Add", viewModel.AddItemCommand),
 			new NavAction("Refresh", viewModel.RefreshCommand),
 		};

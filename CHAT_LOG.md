@@ -889,8 +889,7 @@ Items 3 and 4 from the competitor scan. Branch is stacked on `feature/true-profi
   unlocks Pro on a Debug build (quote it — the device shell eats the `|`). Clear it after.
 
 ### 4.31 Pricing help + mileage log (2026-12-02, branch `feature/pricing-mileage`)
-Items 5 and 6 from the competitor scan. Branch is stacked on `feature/reorder-tax-report`.
-**Not committed yet.**
+Items 5 and 6 from the competitor scan. Commit `66bf806`, added to PR #6 on 2026-12-03.
 - **Pricing help** (`PricingAdvisor` in Core, properties on `AddEditInventoryViewModel`, a
   card on `AddEditInventoryPage` under the cost/price fields; hidden for supplies that
   aren't sold). Pick where you sell to fill in a fee percentage and a flat fee per order,
@@ -935,6 +934,44 @@ Items 5 and 6 from the competitor scan. Branch is stacked on `feature/reorder-ta
   platform code); the spreadsheet import of a Mileage sheet was not exercised on a device;
   backup/restore does not tell an open mileage page to reload (it reloads when shown);
   no odometer readings, no multiple vehicles, no GPS tracking; WPF has no UI for either.
+
+### 4.32 Stock count mode (2026-12-03, branch `feature/stock-count`)
+Item 7 from the competitor scan. Branch is stacked on `feature/pricing-mileage`.
+**Not committed yet.**
+- **What it is** (`StockCountService` in Core, `StockCountPage` and `StockCountReviewPage`
+  on mobile): a list of every item with a box for what is on the shelf, a "Same" button
+  per row, search, a category picker (shown when there is more than one category) and a
+  "Left to count" switch. Nothing changes in stock until **Review and apply**, which lists
+  the differences with their value at cost and then corrects them in one step.
+  Opened from a "Count" action on Inventory and a Settings row. Free on every tier.
+- **Applying**: each difference is saved as an `InventoryAdjustment` with reason
+  `Correction` and a note ("Stock count: counted 10, expected 12."), through the new
+  `InventoryAdjustmentService.RecordAdjustmentsAsync` (one transaction, listeners told
+  once). Shortages are therefore **stock losses** in Reports and the tax-year summary;
+  surpluses add stock but no income. Uncounted items are left alone. One correction can
+  be undone by deleting it under Adjustments.
+- **Sales during a count**: each entry keeps the quantity the app held when the item was
+  counted, and applying moves stock by counted minus that figure. A sale recorded after
+  the item was counted is kept; a sale made before counting but recorded afterwards is
+  not detectable and would be double counted.
+- **Kept between sessions**: the count in progress is `stock-count.json` in the data
+  folder, not the database (no schema change). It is not part of a backup, and a restore
+  discards it, since its expected figures describe stock that was replaced.
+- **Scanning**: "Scan" uses the existing `BarcodeScanPage` (photo or typed code), matches
+  the item's SKU and asks how many were found; the answer adds to that item's tally, so
+  the same item can be counted in two places.
+- **Android keyboard**: the count page switches the window to resize while it is shown, so
+  the keyboard does not cover the bottom rows and buttons, and restores the old mode after.
+- **Also fixed**: a backup restore now tells the mileage log to reload.
+- **Verified**: 29 new tests (`StockCountTests`); 319 pass in all, performance tests
+  excluded. Emulator (API 35, over existing data): typed counts, "Same", progress,
+  restart with the count kept, "Left to count", review totals, apply (stock and the saved
+  corrections checked in the database), unknown code, a known code adding to the tally,
+  and the screen closing after apply. Android builds; the WPF app builds with the tests.
+- **Not done / not verified**: iOS not built locally; the camera scan itself was not run
+  (the typed-code path was); the list was only tried with 10 items; no blind count (the
+  expected figure is always shown); no history of past counts beyond the corrections;
+  WPF has no UI.
 
 ---
 

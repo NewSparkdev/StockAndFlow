@@ -228,6 +228,9 @@ public partial class App : Application
 				services.GetRequiredService<InventoryAdjustmentService>().NotifyDataReplaced();
 				services.GetRequiredService<CustomerService>().NotifyDataReplaced();
 				services.GetRequiredService<BusinessSettingsService>().NotifyDataReplaced();
+				services.GetRequiredService<MileageService>().NotifyDataReplaced();
+				// A count in progress was measured against the stock that was just replaced.
+				_ = services.GetRequiredService<StockCountService>().NotifyDataReplacedAsync();
 			};
 
 			var seenOnboarding = Preferences.Default.Get("onboarding_done", false);
