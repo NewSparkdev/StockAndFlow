@@ -125,6 +125,30 @@ namespace StockAndFlow.ViewModels
             }
         }
 
+        private string? _variantName;
+
+        /// <summary>
+        /// True when the item is one variant of a product. Name then holds the product's
+        /// name, shared by all its variants, and VariantName what sets this one apart.
+        /// </summary>
+        public bool IsVariant => _originalItem.IsVariant;
+
+        public string NameLabel => IsVariant ? "Product name" : "Name";
+
+        public string VariantHint => IsVariant
+            ? "Changing the product name renames every variant of it."
+            : string.Empty;
+
+        public string? VariantName
+        {
+            get => _variantName;
+            set
+            {
+                if (SetProperty(ref _variantName, value))
+                    OnPropertyChanged(nameof(IsValid));
+            }
+        }
+
         public string? Sku
         {
             get => _sku;
@@ -547,6 +571,7 @@ namespace StockAndFlow.ViewModels
 
         public bool IsValid =>
             !string.IsNullOrWhiteSpace(Name) &&
+            (!IsVariant || !string.IsNullOrWhiteSpace(VariantName)) &&
             CostPerUnit >= 0 &&
             SalePrice >= 0 &&
             QuantityOnHand >= 0;
@@ -594,7 +619,8 @@ namespace StockAndFlow.ViewModels
             _originalItem = item;
             _isEditMode = true;
 
-            Name = item.Name;
+            Name = item.IsVariant && !string.IsNullOrWhiteSpace(item.ProductName) ? item.ProductName! : item.Name;
+            VariantName = item.VariantName;
             Sku = item.Sku;
             Category = item.Category;
             CostPerUnit = item.CostPerUnit;
@@ -705,7 +731,33 @@ namespace StockAndFlow.ViewModels
                     }
                 }
 
-                _originalItem.Name = Name;
+                if (IsVariant)
+                {
+                    var sameVariant = (await _inventoryService.GetAllItemsAsync()).FirstOrDefault(i =>
+                        i.VariantGroupId == _originalItem.VariantGroupId &&
+                        i.Id != _originalItem.Id &&
+                        string.Equals(i.VariantName?.Trim(), VariantName?.Trim(), StringComparison.CurrentCultureIgnoreCase));
+                    if (sameVariant != null)
+                    {
+                        await _dialogService.ShowAlertAsync("Variant already exists",
+                            $"This product already has a variant called \"{sameVariant.VariantName}\". Give this one a different name.");
+                        return;
+                    }
+
+                    var productRenamed = !string.Equals(_originalItem.ProductName, Name.Trim(), StringComparison.Ordinal);
+                    _originalItem.ProductName = Name.Trim();
+                    _originalItem.VariantName = VariantName!.Trim();
+                    _originalItem.Name = VariantService.ComposeName(_originalItem.ProductName, _originalItem.VariantName);
+                    if (productRenamed)
+                    {
+                        await VariantService.RenameProductAsync(_inventoryService,
+                            _originalItem.VariantGroupId!.Value, _originalItem.ProductName, _originalItem.Id);
+                    }
+                }
+                else
+                {
+                    _originalItem.Name = Name;
+                }
                 _originalItem.Sku = Sku;
                 _originalItem.Category = Category;
                 _originalItem.CostPerUnit = CostPerUnit;

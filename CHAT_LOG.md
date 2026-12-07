@@ -936,8 +936,7 @@ Items 5 and 6 from the competitor scan. Commit `66bf806`, added to PR #6 on 2026
   no odometer readings, no multiple vehicles, no GPS tracking; WPF has no UI for either.
 
 ### 4.32 Stock count mode (2026-12-03, branch `feature/stock-count`)
-Item 7 from the competitor scan. Branch is stacked on `feature/pricing-mileage`.
-**Not committed yet.**
+Item 7 from the competitor scan. Commit `a8416c4`, added to PR #6 on 2026-12-03.
 - **What it is** (`StockCountService` in Core, `StockCountPage` and `StockCountReviewPage`
   on mobile): a list of every item with a box for what is on the shelf, a "Same" button
   per row, search, a category picker (shown when there is more than one category) and a
@@ -972,6 +971,46 @@ Item 7 from the competitor scan. Branch is stacked on `feature/pricing-mileage`.
   (the typed-code path was); the list was only tried with 10 items; no blind count (the
   expected figure is always shown); no history of past counts beyond the corrections;
   WPF has no UI.
+
+### 4.33 Variants (2026-12-03, branch `feature/variants`)
+Item 8, the last from the competitor scan. Branch is stacked on `feature/stock-count`.
+Added to PR #6 on 2026-12-07.
+- **Model**: a variant is an ordinary `InventoryItem` with its own stock, code, cost and
+  price. Three new nullable columns tie variants together: `VariantGroupId` (shared by
+  the variants of one product), `ProductName` (the shared name) and `VariantName` ("Large").
+  `Name` is always kept as "product - variant", so sales, recipes, the reorder list, stock
+  counts, invoices and Shopify stock pushes need no changes and show a readable name.
+- **`VariantService`** (Core): `AddVariantsAsync` (an item with no variants becomes the
+  first one and needs its own variant name; new variants copy category, cost, price, unit,
+  alert level, supplier, notes, photo and recipe, but start with no stock, no code and no
+  Shopify link), `GetGroupAsync`/`GetGroupsAsync` (variants in the order they were added,
+  with total stock and value), `RemoveFromGroupAsync`, `RenameProductAsync`.
+- **Mobile UI**: a "Variants" section on the item details page: the other variants with
+  stock and price (tap to open), the total across them, "Add variants" (two prompts: what
+  this one is, then a comma-separated list) and "Separate from the other variants". The
+  editor shows "Product name" and "Variant" as separate fields for a variant; renaming the
+  product renames every variant. Variants sit together in the inventory list because they
+  share the start of their name; the list is not collapsed into one row per product.
+- **Free plan**: each variant is an item, so it counts towards the 30-item cap; adding
+  variants past the cap opens the paywall.
+- **Spreadsheet**: three columns appended to the Inventory sheet (Product Name, Variant,
+  Variant Group ID); older workbooks still import.
+- **Schema**: the three columns and `IX_InventoryItems_VariantGroupId`, added by
+  `DatabaseMigrationHelper`; **EF compiled model regenerated**. WPF's editor got a Variant
+  field so a variant restored from a mobile backup can be edited there.
+- **Also changed**: the item details page now re-reads the item each time it is shown (it
+  used to keep the old name after an edit); the stock count rows use typed bindings
+  instead of property-name strings, so a trimmed Release build cannot strip them.
+- **Verified**: 31 new tests (`VariantTests`, including a spreadsheet round trip and the
+  columns being added to a database without them); 350 pass in all, performance tests
+  excluded. Emulator (API 35): adding variants to a plain item, the variants list and
+  totals, opening a sibling, the editor's two fields, renaming the product (all variants
+  renamed) and one variant, the inventory list, and the stock count listing the variants.
+- **Not done / not verified**: iOS not built locally; a Release (trimmed) build was not
+  run; the free-plan cap prompt was not exercised; **Shopify sync still imports only the
+  first variant of a Shopify product** and does not create a group; Reports do not roll
+  sales up by product; no option matrix (size x colour is typed as "Small / Red"); the
+  inventory list is flat; WPF cannot create variants.
 
 ---
 

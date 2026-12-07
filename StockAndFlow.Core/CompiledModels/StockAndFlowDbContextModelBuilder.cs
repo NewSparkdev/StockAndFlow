@@ -11,7 +11,7 @@ namespace StockAndFlow.Data.CompiledModels
     public partial class StockAndFlowDbContextModel
     {
         private StockAndFlowDbContextModel()
-            : base(skipDetectChanges: false, modelId: new Guid("76ec0beb-6778-432a-999b-1198c53d1750"), entityTypeCount: 8)
+            : base(skipDetectChanges: false, modelId: new Guid("3b4cb731-fe52-4c34-8842-f3b7d59ec505"), entityTypeCount: 8)
         {
         }
 

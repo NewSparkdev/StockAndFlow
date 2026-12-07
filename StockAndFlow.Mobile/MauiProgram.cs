@@ -73,6 +73,7 @@ public static class MauiProgram
 		services.AddSingleton<InvoiceService>();
 		services.AddSingleton<InventoryAdjustmentService>();
 		services.AddSingleton<StockCountService>();
+		services.AddSingleton<VariantService>();
 		services.AddSingleton<CustomerService>();
 		services.AddSingleton<Services.EntitlementService>();
 		services.AddSingleton<Services.RestockReminderService>();

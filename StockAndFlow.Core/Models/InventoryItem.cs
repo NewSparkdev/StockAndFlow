@@ -53,6 +53,23 @@ namespace StockAndFlow.Models
         /// </summary>
         public bool IsSellable { get; set; } = true;
         public string ImagePath { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Shared by every variant of one product (the sizes of a shirt, the scents of a
+        /// candle). Null for an item that has no variants. Each variant is a full item
+        /// with its own stock, code, cost and price.
+        /// </summary>
+        public Guid? VariantGroupId { get; set; }
+
+        /// <summary>The name the variants share, such as "Soy candle". Null without variants.</summary>
+        public string? ProductName { get; set; }
+
+        /// <summary>
+        /// What sets this variant apart, such as "Large" or "Lavender". Name is kept as
+        /// "product - variant" so the item reads properly wherever its name is shown.
+        /// </summary>
+        public string? VariantName { get; set; }
+
         public DateTime CreatedDate { get; set; }
         public DateTime LastModifiedDate { get; set; }
 
@@ -93,6 +110,7 @@ namespace StockAndFlow.Models
             : $"{ProfitPerUnit:C2} each";
         public bool HasImage => !string.IsNullOrEmpty(ImagePath);
         public bool HasSku => !string.IsNullOrWhiteSpace(Sku);
+        public bool IsVariant => VariantGroupId.HasValue;
         public bool IsSyncedWithShopify => !string.IsNullOrEmpty(ShopifyProductId);
         public string Description => Notes ?? string.Empty;
 

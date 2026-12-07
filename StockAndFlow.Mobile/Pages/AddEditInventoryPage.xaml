@@ -9,8 +9,15 @@
     <ScrollView>
         <VerticalStackLayout Padding="16" Spacing="12" MaximumWidthRequest="720" HorizontalOptions="Fill">
 
-            <Label Text="Name" />
+            <Label Text="{Binding NameLabel}" />
             <Entry Text="{Binding Name}" Placeholder="Item name" />
+
+            <!-- Only for an item that is one variant of a product -->
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding IsVariant}">
+                <Label Text="Variant" />
+                <Entry Text="{Binding VariantName}" Placeholder="Such as Large, or Lavender" />
+                <Label Text="{Binding VariantHint}" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
 
             <Label Text="SKU / Barcode" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">

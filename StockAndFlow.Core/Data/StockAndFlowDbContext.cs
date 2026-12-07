@@ -61,6 +61,9 @@ namespace StockAndFlow.Data
                 // Add index on Category for filtering
                 entity.HasIndex(e => e.Category);
 
+                // Variants of one product share a group id
+                entity.HasIndex(e => e.VariantGroupId);
+
                 // Add index on ShopifyProductId for sync operations
                 entity.HasIndex(e => e.ShopifyProductId);
 

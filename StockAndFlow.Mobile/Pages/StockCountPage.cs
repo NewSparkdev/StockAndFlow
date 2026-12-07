@@ -31,7 +31,7 @@ public class StockCountPage : ContentPage
 	private readonly Button _review = new() { Text = "Review and apply" };
 	private readonly Button _discard = new() { Text = "Discard count", Style = PageParts.Style("SecondaryButton") };
 
-	private List<CountRow> _rows = new();
+	private List<StockCountRowModel> _rows = new();
 	private string? _pendingCode;
 	private bool _loading;
 
@@ -164,7 +164,7 @@ public class StockCountPage : ContentPage
 		try
 		{
 			var review = await _counts.BuildAsync();
-			_rows = review.Rows.Select(r => new CountRow(r, OnRowChanged)).ToList();
+			_rows = review.Rows.Select(r => new StockCountRowModel(r, OnRowChanged)).ToList();
 
 			var chosen = _category.SelectedItem as string;
 			var categories = new List<string> { AllCategories };
@@ -200,7 +200,7 @@ public class StockCountPage : ContentPage
 
 		var term = _search.Text?.Trim();
 		var category = _category.SelectedItem as string;
-		IEnumerable<CountRow> rows = _rows;
+		IEnumerable<StockCountRowModel> rows = _rows;
 
 		if (!string.IsNullOrEmpty(category) && category != AllCategories)
 			rows = rows.Where(r => string.Equals(r.Item.Category?.Trim(), category, StringComparison.CurrentCultureIgnoreCase));
@@ -229,7 +229,7 @@ public class StockCountPage : ContentPage
 		_discard.IsEnabled = counted > 0;
 	}
 
-	private async void OnRowChanged(CountRow row)
+	private async void OnRowChanged(StockCountRowModel row)
 	{
 		UpdateProgress();
 		try
@@ -248,15 +248,15 @@ public class StockCountPage : ContentPage
 	private static View BuildRow()
 	{
 		var name = new Label { FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.TailTruncation };
-		name.SetBinding(Label.TextProperty, nameof(CountRow.Name));
+		name.SetBinding(Label.TextProperty, static (StockCountRowModel r) => r.Name);
 
 		var detail = PageParts.Caption(string.Empty);
 		detail.LineBreakMode = LineBreakMode.TailTruncation;
-		detail.SetBinding(Label.TextProperty, nameof(CountRow.Detail));
+		detail.SetBinding(Label.TextProperty, static (StockCountRowModel r) => r.Detail);
 
 		var difference = new Label { FontSize = 12, FontAttributes = FontAttributes.Bold };
-		difference.SetBinding(Label.TextProperty, nameof(CountRow.DifferenceText));
-		difference.SetBinding(Label.TextColorProperty, nameof(CountRow.DifferenceColor));
+		difference.SetBinding(Label.TextProperty, static (StockCountRowModel r) => r.DifferenceText);
+		difference.SetBinding(Label.TextColorProperty, static (StockCountRowModel r) => r.DifferenceColor);
 
 		var same = new Button
 		{
@@ -266,7 +266,7 @@ public class StockCountPage : ContentPage
 			HeightRequest = 40,
 			VerticalOptions = LayoutOptions.Center
 		};
-		same.SetBinding(Button.CommandProperty, nameof(CountRow.SameCommand));
+		same.SetBinding(Button.CommandProperty, static (StockCountRowModel r) => r.SameCommand);
 		SemanticProperties.SetDescription(same, "Counted the same as expected");
 
 		var entry = new Entry
@@ -278,7 +278,7 @@ public class StockCountPage : ContentPage
 			ReturnType = ReturnType.Done
 		};
 		entry.Behaviors.Add(new NumericEntryBehavior { AllowDecimal = true, AllowNegative = false });
-		entry.SetBinding(Entry.TextProperty, nameof(CountRow.CountText), BindingMode.TwoWay);
+		entry.SetBinding(Entry.TextProperty, static (StockCountRowModel r) => r.CountText, BindingMode.TwoWay);
 		SemanticProperties.SetHint(entry, "Quantity counted");
 
 		var grid = new Grid
@@ -370,118 +370,119 @@ public class StockCountPage : ContentPage
 		}
 	}
 
-	/// <summary>One item in the list, with the text in its count box.</summary>
-	private sealed class CountRow : INotifyPropertyChanged
+}
+
+/// <summary>One item in the stock count list, with the text in its count box.</summary>
+internal sealed class StockCountRowModel : INotifyPropertyChanged
+{
+	private static readonly Color Short = Color.FromArgb("#E74C3C");
+	private static readonly Color Over = Color.FromArgb("#F39C12");
+	private static readonly Color Match = Color.FromArgb("#27AE60");
+
+	private readonly Action<StockCountRowModel> _changed;
+	private readonly decimal _expected;
+	private string _countText;
+
+	public StockCountRowModel(StockCountRow row, Action<StockCountRowModel> changed)
 	{
-		private static readonly Color Short = Color.FromArgb("#E74C3C");
-		private static readonly Color Over = Color.FromArgb("#F39C12");
-		private static readonly Color Match = Color.FromArgb("#27AE60");
-
-		private readonly Action<CountRow> _changed;
-		private readonly decimal _expected;
-		private string _countText;
-
-		public CountRow(StockCountRow row, Action<CountRow> changed)
-		{
-			Item = row.Item;
-			_changed = changed;
-			_expected = row.Expected;
-			Counted = row.Counted;
-			_countText = row.Counted.HasValue ? Format(row.Counted.Value) : string.Empty;
-			SameCommand = new Command(() => CountText = Format(Item.QuantityOnHand));
-		}
-
-		public event PropertyChangedEventHandler? PropertyChanged;
-
-		public InventoryItem Item { get; }
-		public Command SameCommand { get; }
-		public decimal? Counted { get; private set; }
-		public bool IsCounted => Counted.HasValue;
-		public bool HasDifference => Counted.HasValue && Counted.Value != _expectedNow;
-
-		public string Name => Item.Name;
-
-		public string Detail
-		{
-			get
-			{
-				var text = $"Expected {StockCountService.Quantity(_expectedNow, Item)}";
-				if (!string.IsNullOrWhiteSpace(Item.Sku))
-					text += $" · {Item.Sku}";
-				else if (!string.IsNullOrWhiteSpace(Item.Category))
-					text += $" · {Item.Category}";
-				return text;
-			}
-		}
-
-		public string DifferenceText
-		{
-			get
-			{
-				if (!Counted.HasValue)
-					return string.Empty;
-				var difference = Counted.Value - _expectedNow;
-				if (difference == 0)
-					return "Matches";
-				return $"{StockCountService.Quantity(Math.Abs(difference), Item)} {(difference < 0 ? "short" : "over")}";
-			}
-		}
-
-		public Color DifferenceColor
-		{
-			get
-			{
-				if (!Counted.HasValue || Counted.Value == _expectedNow)
-					return Match;
-				return Counted.Value < _expectedNow ? Short : Over;
-			}
-		}
-
-		public string CountText
-		{
-			get => _countText;
-			set
-			{
-				value ??= string.Empty;
-				if (_countText == value)
-					return;
-				_countText = value;
-
-				decimal? counted = null;
-				if (!string.IsNullOrWhiteSpace(value))
-				{
-					// Text that isn't a number yet (a lone separator) leaves the last count standing.
-					if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out var parsed) || parsed < 0)
-					{
-						Raise(nameof(CountText));
-						return;
-					}
-					counted = parsed;
-				}
-
-				// A fresh entry is measured against the stock held now, as the service does.
-				_edited = true;
-				if (counted != Counted)
-				{
-					Counted = counted;
-					_changed(this);
-				}
-
-				Raise(nameof(CountText));
-				Raise(nameof(Detail));
-				Raise(nameof(DifferenceText));
-				Raise(nameof(DifferenceColor));
-			}
-		}
-
-		private bool _edited;
-
-		/// <summary>What the count is compared with: the saved snapshot until the row is edited.</summary>
-		private decimal _expectedNow => _edited ? Item.QuantityOnHand : _expected;
-
-		private static string Format(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
-
-		private void Raise(string property) =>
-			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+		Item = row.Item;
+		_changed = changed;
+		_expected = row.Expected;
+		Counted = row.Counted;
+		_countText = row.Counted.HasValue ? Format(row.Counted.Value) : string.Empty;
+		SameCommand = new Command(() => CountText = Format(Item.QuantityOnHand));
 	}
+
+	public event PropertyChangedEventHandler? PropertyChanged;
+
+	public InventoryItem Item { get; }
+	public Command SameCommand { get; }
+	public decimal? Counted { get; private set; }
+	public bool IsCounted => Counted.HasValue;
+	public bool HasDifference => Counted.HasValue && Counted.Value != _expectedNow;
+
+	public string Name => Item.Name;
+
+	public string Detail
+	{
+		get
+		{
+			var text = $"Expected {StockCountService.Quantity(_expectedNow, Item)}";
+			if (!string.IsNullOrWhiteSpace(Item.Sku))
+				text += $" · {Item.Sku}";
+			else if (!string.IsNullOrWhiteSpace(Item.Category))
+				text += $" · {Item.Category}";
+			return text;
+		}
+	}
+
+	public string DifferenceText
+	{
+		get
+		{
+			if (!Counted.HasValue)
+				return string.Empty;
+			var difference = Counted.Value - _expectedNow;
+			if (difference == 0)
+				return "Matches";
+			return $"{StockCountService.Quantity(Math.Abs(difference), Item)} {(difference < 0 ? "short" : "over")}";
+		}
+	}
+
+	public Color DifferenceColor
+	{
+		get
+		{
+			if (!Counted.HasValue || Counted.Value == _expectedNow)
+				return Match;
+			return Counted.Value < _expectedNow ? Short : Over;
+		}
+	}
+
+	public string CountText
+	{
+		get => _countText;
+		set
+		{
+			value ??= string.Empty;
+			if (_countText == value)
+				return;
+			_countText = value;
+
+			decimal? counted = null;
+			if (!string.IsNullOrWhiteSpace(value))
+			{
+				// Text that isn't a number yet (a lone separator) leaves the last count standing.
+				if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out var parsed) || parsed < 0)
+				{
+					Raise(nameof(CountText));
+					return;
+				}
+				counted = parsed;
+			}
+
+			// A fresh entry is measured against the stock held now, as the service does.
+			_edited = true;
+			if (counted != Counted)
+			{
+				Counted = counted;
+				_changed(this);
+			}
+
+			Raise(nameof(CountText));
+			Raise(nameof(Detail));
+			Raise(nameof(DifferenceText));
+			Raise(nameof(DifferenceColor));
+		}
+	}
+
+	private bool _edited;
+
+	/// <summary>What the count is compared with: the saved snapshot until the row is edited.</summary>
+	private decimal _expectedNow => _edited ? Item.QuantityOnHand : _expected;
+
+	private static string Format(decimal value) => value.ToString("0.###", CultureInfo.CurrentCulture);
+
+	private void Raise(string property) =>
+		PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }

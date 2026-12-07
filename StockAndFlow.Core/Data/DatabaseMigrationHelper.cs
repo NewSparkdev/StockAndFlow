@@ -47,6 +47,13 @@ namespace StockAndFlow.Data
                 // to sellable so nothing disappears from anyone's list on upgrade.
                 await AddColumnIfNotExistsAsync(connection, "InventoryItems", "IsSellable", "INTEGER NOT NULL DEFAULT 1");
 
+                // Variants: items sharing a VariantGroupId are the sizes/colours of one product.
+                // All three are null for the items that existed before, which have no variants.
+                await AddColumnIfNotExistsAsync(connection, "InventoryItems", "VariantGroupId", "TEXT NULL");
+                await AddColumnIfNotExistsAsync(connection, "InventoryItems", "ProductName", "TEXT NULL");
+                await AddColumnIfNotExistsAsync(connection, "InventoryItems", "VariantName", "TEXT NULL");
+                await CreateIndexIfNotExistsAsync(connection, "IX_InventoryItems_VariantGroupId", "InventoryItems", "VariantGroupId");
+
                 // Create indexes if they don't exist
                 await CreateIndexIfNotExistsAsync(connection, "IX_InventoryItems_Name", "InventoryItems", "Name");
                 await CreateIndexIfNotExistsAsync(connection, "IX_InventoryItems_Sku", "InventoryItems", "Sku");

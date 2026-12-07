@@ -95,9 +95,12 @@ namespace StockAndFlow.Services
             sheet.Cell(1, 13).Value = "Supplier";
             sheet.Cell(1, 14).Value = "Notes";
             sheet.Cell(1, 15).Value = "Sold To Customers";
+            sheet.Cell(1, 16).Value = "Product Name";
+            sheet.Cell(1, 17).Value = "Variant";
+            sheet.Cell(1, 18).Value = "Variant Group ID";
 
             // Style headers
-            var headerRange = sheet.Range(1, 1, 1, 15);
+            var headerRange = sheet.Range(1, 1, 1, 18);
             headerRange.Style.Font.Bold = true;
             headerRange.Style.Fill.BackgroundColor = XLColor.LightBlue;
             headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -126,6 +129,9 @@ namespace StockAndFlow.Services
                 sheet.Cell(row, 13).Value = item.Supplier ?? "";
                 sheet.Cell(row, 14).Value = item.Notes ?? "";
                 sheet.Cell(row, 15).Value = item.IsSellable ? "Yes" : "No";
+                sheet.Cell(row, 16).Value = item.ProductName ?? "";
+                sheet.Cell(row, 17).Value = item.VariantName ?? "";
+                sheet.Cell(row, 18).Value = item.VariantGroupId?.ToString() ?? "";
 
                 row++;
             }
@@ -561,6 +567,27 @@ namespace StockAndFlow.Services
                     item.IsSellable = !(sold.Trim().StartsWith("N", StringComparison.OrdinalIgnoreCase)
                                         || sold.Trim() == "0"
                                         || sold.Trim().Equals("false", StringComparison.OrdinalIgnoreCase));
+                }
+
+                // Variants: the group id ties the rows of one product together. A row with a
+                // variant name but no usable id is left as an ordinary item rather than guessed at.
+                if (headers.ContainsKey("Variant Group ID"))
+                {
+                    var variant = ReadString(row, headers, "Variant");
+                    if (Guid.TryParse(ReadString(row, headers, "Variant Group ID"), out var groupId)
+                        && !string.IsNullOrWhiteSpace(variant))
+                    {
+                        var product = ReadString(row, headers, "Product Name");
+                        item.VariantGroupId = groupId;
+                        item.VariantName = variant.Trim();
+                        item.ProductName = string.IsNullOrWhiteSpace(product) ? name : product.Trim();
+                    }
+                    else
+                    {
+                        item.VariantGroupId = null;
+                        item.VariantName = null;
+                        item.ProductName = null;
+                    }
                 }
 
                 item.LastModifiedDate = DateTime.Now;

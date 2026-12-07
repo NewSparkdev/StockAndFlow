@@ -37,6 +37,17 @@
                 <VerticalStackLayout x:Name="BomList" Spacing="0" />
             </VerticalStackLayout>
 
+            <!-- Variants: the other sizes/colours of this product (rows built in code-behind) -->
+            <VerticalStackLayout Spacing="6" Margin="0,8,0,0">
+                <Label x:Name="VariantTitle" Text="Variants" FontAttributes="Bold" FontSize="16" />
+                <Label x:Name="VariantCaption" Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="VariantList" Spacing="0" />
+                <Button x:Name="AddVariantsButton" Text="Add variants" Clicked="OnAddVariantsClicked"
+                        Style="{StaticResource SecondaryButton}" />
+                <Button x:Name="SeparateVariantButton" Text="Separate from the other variants" IsVisible="False"
+                        Clicked="OnSeparateVariantClicked" Style="{StaticResource SecondaryButton}" />
+            </VerticalStackLayout>
+
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,16,0,0">
                 <Button Grid.Column="0" Text="Edit" Clicked="OnEditClicked" />
                 <Button Grid.Column="1" Text="Close" Clicked="OnCloseClicked" Style="{StaticResource SecondaryButton}" />

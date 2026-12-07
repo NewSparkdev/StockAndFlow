@@ -59,7 +59,9 @@ public sealed class MauiEditorPresenter : IEditorPresenter
 			item,
 			this,
 			_services.GetRequiredService<BomService>(),
-			_services.GetRequiredService<InventoryService>()));
+			_services.GetRequiredService<InventoryService>(),
+			_services.GetRequiredService<VariantService>(),
+			_services.GetRequiredService<EntitlementService>()));
 
 	public Task ShowAddExpenseAsync() =>
 		PushAsync(new AddEditExpensePage(Create<AddEditExpenseViewModel>()));
