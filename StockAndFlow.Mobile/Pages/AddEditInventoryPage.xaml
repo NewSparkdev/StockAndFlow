@@ -9,8 +9,15 @@
     <ScrollView>
         <VerticalStackLayout Padding="16" Spacing="12" MaximumWidthRequest="720" HorizontalOptions="Fill">
 
-            <Label Text="Name" />
+            <Label Text="{Binding NameLabel}" />
             <Entry Text="{Binding Name}" Placeholder="Item name" />
+
+            <!-- Only for an item that is one variant of a product -->
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding IsVariant}">
+                <Label Text="Variant" />
+                <Entry Text="{Binding VariantName}" Placeholder="Such as Large, or Lavender" />
+                <Label Text="{Binding VariantHint}" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
 
             <Label Text="SKU / Barcode" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -108,6 +115,62 @@
             </Grid>
 
             <Label Text="{Binding ProfitSummary}" TextColor="Gray" />
+
+            <!-- Pricing help: what the price leaves after selling fees, and a price for a target margin -->
+            <Border Style="{StaticResource Card}" IsVisible="{Binding ShowPricingHelp}">
+                <VerticalStackLayout Spacing="8">
+                    <HorizontalStackLayout Spacing="6">
+                        <Label Text="Pricing help" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                        <ctrl:HelpIcon HelpTitle="Pricing help"
+                                       HelpText="{Binding PricingHelpText}"
+                                       VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <Label Text="Where you sell it" />
+                    <Picker ItemsSource="{Binding FeePresets}"
+                            SelectedItem="{Binding SelectedFeePreset}" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <VerticalStackLayout Grid.Column="0" Spacing="4">
+                            <Label Text="Fee (% of price)" />
+                            <Entry Text="{Binding FeePercent}" Keyboard="Numeric">
+                                <Entry.Behaviors>
+                                    <beh:NumericEntryBehavior AllowDecimal="True" AllowNegative="False" />
+                                </Entry.Behaviors>
+                            </Entry>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Flat fee per order" />
+                            <Entry Text="{Binding FeeFixed}" Keyboard="Numeric">
+                                <Entry.Behaviors>
+                                    <beh:NumericEntryBehavior AllowDecimal="True" AllowNegative="False" />
+                                </Entry.Behaviors>
+                            </Entry>
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Label Text="Typical US rates. Change them to match your own account."
+                           Style="{StaticResource Caption}" />
+
+                    <Label Text="{Binding PricingSummary}" />
+                    <Label Text="{Binding PricingWarning}"
+                           IsVisible="{Binding HasPricingWarning}"
+                           TextColor="{StaticResource Danger}" />
+
+                    <Grid ColumnDefinitions="*,90" ColumnSpacing="12" Margin="0,4,0,0">
+                        <Label Text="Target margin (%)" VerticalOptions="Center" />
+                        <Entry Grid.Column="1" Text="{Binding TargetMarginPercent}" Keyboard="Numeric"
+                               HorizontalTextAlignment="End">
+                            <Entry.Behaviors>
+                                <beh:NumericEntryBehavior AllowDecimal="True" AllowNegative="False" />
+                            </Entry.Behaviors>
+                        </Entry>
+                    </Grid>
+                    <Label Text="{Binding SuggestionText}" />
+                    <Button Text="Use this price"
+                            Command="{Binding ApplySuggestedPriceCommand}"
+                            Style="{StaticResource SecondaryButton}" />
+                </VerticalStackLayout>
+            </Border>
 
             <Label Text="Supplier" />
             <Entry Text="{Binding Supplier}" Placeholder="Optional" />

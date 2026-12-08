@@ -19,8 +19,8 @@ namespace StockAndFlow.Data.CompiledModels
                 "StockAndFlow.Models.InventoryItem",
                 typeof(InventoryItem),
                 baseEntityType,
-                propertyCount: 21,
-                unnamedIndexCount: 5,
+                propertyCount: 24,
+                unnamedIndexCount: 6,
                 keyCount: 1);
 
             var id = runtimeEntityType.AddProperty(
@@ -130,6 +130,13 @@ namespace StockAndFlow.Data.CompiledModels
                 fieldInfo: typeof(InventoryItem).GetField("<Notes>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 nullable: true);
 
+            var productName = runtimeEntityType.AddProperty(
+                "ProductName",
+                typeof(string),
+                propertyInfo: typeof(InventoryItem).GetProperty("ProductName", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(InventoryItem).GetField("<ProductName>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+
             var quantityOnHand = runtimeEntityType.AddProperty(
                 "QuantityOnHand",
                 typeof(decimal),
@@ -183,6 +190,20 @@ namespace StockAndFlow.Data.CompiledModels
                 valueGenerated: ValueGenerated.OnAdd);
             unitOfMeasure.AddAnnotation("Relational:DefaultValue", "each");
 
+            var variantGroupId = runtimeEntityType.AddProperty(
+                "VariantGroupId",
+                typeof(Guid?),
+                propertyInfo: typeof(InventoryItem).GetProperty("VariantGroupId", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(InventoryItem).GetField("<VariantGroupId>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+
+            var variantName = runtimeEntityType.AddProperty(
+                "VariantName",
+                typeof(string),
+                propertyInfo: typeof(InventoryItem).GetProperty("VariantName", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(InventoryItem).GetField("<VariantName>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+
             var key = runtimeEntityType.AddKey(
                 new[] { id });
             runtimeEntityType.SetPrimaryKey(key);
@@ -201,6 +222,9 @@ namespace StockAndFlow.Data.CompiledModels
 
             var index3 = runtimeEntityType.AddIndex(
                 new[] { sku });
+
+            var index4 = runtimeEntityType.AddIndex(
+                new[] { variantGroupId });
 
             return runtimeEntityType;
         }

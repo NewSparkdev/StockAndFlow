@@ -127,6 +127,39 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Variants (filled in from code-behind after load) -->
+                <Border Background="White" Padding="15" Margin="0,0,0,20" BorderBrush="#BDC3C7" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock x:Name="VariantTitle" Text="Variants" FontSize="16" FontWeight="Bold" Margin="0,0,0,6"/>
+                        <TextBlock x:Name="VariantCaption" Foreground="#555" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <ItemsControl x:Name="VariantList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" Padding="0,5" Cursor="{Binding Cursor}"
+                                            MouseLeftButtonUp="OnVariantRowClick" ToolTip="{Binding Hint}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="90"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" FontWeight="{Binding Weight}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Stock}" Foreground="{Binding StockBrush}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Price}" TextAlignment="Right"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button x:Name="AddVariantsButton" Content="Add variants" Click="OnAddVariantsClick"
+                                    Padding="14,7" Margin="0,0,8,0"/>
+                            <Button x:Name="SeparateVariantButton" Content="Separate from the other variants" Click="OnSeparateVariantClick"
+                                    Padding="14,7" Style="{StaticResource SecondaryButton}" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Shopify Integration -->
                 <Border Background="White"
                        Padding="15"

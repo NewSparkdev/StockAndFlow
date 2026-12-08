@@ -7,6 +7,8 @@ namespace StockAndFlow.Models
         public decimal TotalInventoryValue { get; set; }
         public decimal TotalRevenue { get; set; }
         public decimal TotalCOGS { get; set; }
+        /// <summary>Marketplace/payment fees plus shipping the seller paid, across all sales.</summary>
+        public decimal TotalSellingCosts { get; set; }
         public decimal GrossProfit { get; set; }
         public decimal TotalExpenses { get; set; }
         public decimal TotalInventoryLosses { get; set; }

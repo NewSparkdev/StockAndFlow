@@ -15,6 +15,7 @@ public partial class ExpensesPage : ContentView, ISectionView
 		_viewModel = viewModel;
 		Actions = new[]
 		{
+			new NavAction("Mileage", new Command(async () => await MileagePage.OpenAsync())),
 			new NavAction("Add", viewModel.AddExpenseCommand),
 			new NavAction("Refresh", viewModel.RefreshCommand),
 		};

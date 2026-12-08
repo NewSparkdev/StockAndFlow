@@ -115,7 +115,10 @@ namespace StockAndFlow.Services
 
             metrics.TotalRevenue = sales.Sum(s => s.Revenue);
             metrics.TotalCOGS = sales.Sum(s => s.COGS);
-            metrics.GrossProfit = metrics.TotalRevenue - metrics.TotalCOGS;
+            // Marketplace/payment fees and outbound shipping come straight off each sale, so
+            // they reduce profit on sales rather than sitting unnoticed outside the numbers.
+            metrics.TotalSellingCosts = sales.Sum(s => s.SellingCosts);
+            metrics.GrossProfit = metrics.TotalRevenue - metrics.TotalCOGS - metrics.TotalSellingCosts;
             metrics.TotalSalesCount = sales.Count;
             metrics.TotalItemsSold = sales.Sum(s => s.Quantity);
 

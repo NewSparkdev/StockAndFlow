@@ -17,6 +17,12 @@ namespace StockAndFlow.Services
             _dataService = dataService;
         }
 
+        /// <summary>
+        /// Tells listeners to reload after the underlying data was replaced wholesale
+        /// (a backup restore), which bypasses the normal save paths that raise this event.
+        /// </summary>
+        public void NotifyDataReplaced() => ExpenseChanged?.Invoke(this, EventArgs.Empty);
+
         public async Task<List<Expense>> GetAllExpensesAsync()
         {
             return await _dataService.GetAllAsync<Expense>();

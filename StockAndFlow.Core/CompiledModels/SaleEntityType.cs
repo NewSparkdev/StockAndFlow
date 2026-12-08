@@ -20,7 +20,7 @@ namespace StockAndFlow.Data.CompiledModels
                 "StockAndFlow.Models.Sale",
                 typeof(Sale),
                 baseEntityType,
-                propertyCount: 18,
+                propertyCount: 23,
                 foreignKeyCount: 2,
                 unnamedIndexCount: 6,
                 keyCount: 1);
@@ -63,6 +63,16 @@ namespace StockAndFlow.Data.CompiledModels
                 fieldInfo: typeof(Sale).GetField("<CustomerName>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 nullable: true);
 
+            var discountAmount = runtimeEntityType.AddProperty(
+                "DiscountAmount",
+                typeof(decimal),
+                propertyInfo: typeof(Sale).GetProperty("DiscountAmount", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(Sale).GetField("<DiscountAmount>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                valueGenerated: ValueGenerated.OnAdd,
+                sentinel: 0m);
+            discountAmount.AddAnnotation("Relational:ColumnType", "decimal(18,2)");
+            discountAmount.AddAnnotation("Relational:DefaultValue", 0m);
+
             var inventoryItemId = runtimeEntityType.AddProperty(
                 "InventoryItemId",
                 typeof(Guid),
@@ -83,6 +93,23 @@ namespace StockAndFlow.Data.CompiledModels
                 propertyInfo: typeof(Sale).GetProperty("Notes", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 fieldInfo: typeof(Sale).GetField("<Notes>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 nullable: true);
+
+            var paymentMethod = runtimeEntityType.AddProperty(
+                "PaymentMethod",
+                typeof(string),
+                propertyInfo: typeof(Sale).GetProperty("PaymentMethod", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(Sale).GetField("<PaymentMethod>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+
+            var platformFee = runtimeEntityType.AddProperty(
+                "PlatformFee",
+                typeof(decimal),
+                propertyInfo: typeof(Sale).GetProperty("PlatformFee", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(Sale).GetField("<PlatformFee>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                valueGenerated: ValueGenerated.OnAdd,
+                sentinel: 0m);
+            platformFee.AddAnnotation("Relational:ColumnType", "decimal(18,2)");
+            platformFee.AddAnnotation("Relational:DefaultValue", 0m);
 
             var quantity = runtimeEntityType.AddProperty(
                 "Quantity",
@@ -106,6 +133,23 @@ namespace StockAndFlow.Data.CompiledModels
                 fieldInfo: typeof(Sale).GetField("<SalePricePerUnit>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 sentinel: 0m);
             salePricePerUnit.AddAnnotation("Relational:ColumnType", "decimal(18,2)");
+
+            var salesChannel = runtimeEntityType.AddProperty(
+                "SalesChannel",
+                typeof(string),
+                propertyInfo: typeof(Sale).GetProperty("SalesChannel", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(Sale).GetField("<SalesChannel>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+
+            var shippingCost = runtimeEntityType.AddProperty(
+                "ShippingCost",
+                typeof(decimal),
+                propertyInfo: typeof(Sale).GetProperty("ShippingCost", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(Sale).GetField("<ShippingCost>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                valueGenerated: ValueGenerated.OnAdd,
+                sentinel: 0m);
+            shippingCost.AddAnnotation("Relational:ColumnType", "decimal(18,2)");
+            shippingCost.AddAnnotation("Relational:DefaultValue", 0m);
 
             var shopifyOrderId = runtimeEntityType.AddProperty(
                 "ShopifyOrderId",

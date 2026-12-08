@@ -60,6 +60,10 @@ namespace StockAndFlow.Services
             var expSheet = workbook.Worksheets.Add("Expenses");
             CreateExpensesSheet(expSheet, expenses);
 
+            // Create Mileage sheet
+            var mileageSheet = workbook.Worksheets.Add("Mileage");
+            CreateMileageSheet(mileageSheet, await _dataService.GetAllAsync<MileageTrip>());
+
             // Create Instructions sheet
             var instrSheet = workbook.Worksheets.Add("Instructions");
             CreateInstructionsSheet(instrSheet);
@@ -91,9 +95,12 @@ namespace StockAndFlow.Services
             sheet.Cell(1, 13).Value = "Supplier";
             sheet.Cell(1, 14).Value = "Notes";
             sheet.Cell(1, 15).Value = "Sold To Customers";
+            sheet.Cell(1, 16).Value = "Product Name";
+            sheet.Cell(1, 17).Value = "Variant";
+            sheet.Cell(1, 18).Value = "Variant Group ID";
 
             // Style headers
-            var headerRange = sheet.Range(1, 1, 1, 15);
+            var headerRange = sheet.Range(1, 1, 1, 18);
             headerRange.Style.Font.Bold = true;
             headerRange.Style.Fill.BackgroundColor = XLColor.LightBlue;
             headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -122,6 +129,9 @@ namespace StockAndFlow.Services
                 sheet.Cell(row, 13).Value = item.Supplier ?? "";
                 sheet.Cell(row, 14).Value = item.Notes ?? "";
                 sheet.Cell(row, 15).Value = item.IsSellable ? "Yes" : "No";
+                sheet.Cell(row, 16).Value = item.ProductName ?? "";
+                sheet.Cell(row, 17).Value = item.VariantName ?? "";
+                sheet.Cell(row, 18).Value = item.VariantGroupId?.ToString() ?? "";
 
                 row++;
             }
@@ -153,9 +163,15 @@ namespace StockAndFlow.Services
             sheet.Cell(1, 12).Value = "Customer Name";
             sheet.Cell(1, 13).Value = "Notes";
             sheet.Cell(1, 14).Value = "Unit";
+            // Appended so spreadsheets exported by older versions still import.
+            sheet.Cell(1, 15).Value = "Discount";
+            sheet.Cell(1, 16).Value = "Platform Fee";
+            sheet.Cell(1, 17).Value = "Shipping Cost";
+            sheet.Cell(1, 18).Value = "Payment Method";
+            sheet.Cell(1, 19).Value = "Sales Channel";
 
             // Style headers
-            var headerRange = sheet.Range(1, 1, 1, 14);
+            var headerRange = sheet.Range(1, 1, 1, 19);
             headerRange.Style.Font.Bold = true;
             headerRange.Style.Fill.BackgroundColor = XLColor.LightGreen;
             headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -176,11 +192,17 @@ namespace StockAndFlow.Services
                 // Formulas
                 sheet.Cell(row, 9).FormulaA1 = $"=F{row}*G{row}";  // Revenue
                 sheet.Cell(row, 10).FormulaA1 = $"=F{row}*H{row}";  // COGS
-                sheet.Cell(row, 11).FormulaA1 = $"=I{row}-J{row}"; // Profit
+                // Profit after the discount given and the fees/shipping paid on the sale
+                sheet.Cell(row, 11).FormulaA1 = $"=I{row}-J{row}-O{row}-P{row}-Q{row}";
 
                 sheet.Cell(row, 12).Value = sale.CustomerName ?? "";
                 sheet.Cell(row, 13).Value = sale.Notes ?? "";
                 sheet.Cell(row, 14).Value = sale.UnitOfMeasure;
+                sheet.Cell(row, 15).Value = sale.DiscountAmount;
+                sheet.Cell(row, 16).Value = sale.PlatformFee;
+                sheet.Cell(row, 17).Value = sale.ShippingCost;
+                sheet.Cell(row, 18).Value = sale.PaymentMethod ?? "";
+                sheet.Cell(row, 19).Value = sale.SalesChannel ?? "";
 
                 row++;
             }
@@ -192,9 +214,98 @@ namespace StockAndFlow.Services
             sheet.Column(9).Style.NumberFormat.Format = "$#,##0.00";
             sheet.Column(10).Style.NumberFormat.Format = "$#,##0.00";
             sheet.Column(11).Style.NumberFormat.Format = "$#,##0.00";
+            sheet.Column(15).Style.NumberFormat.Format = "$#,##0.00";
+            sheet.Column(16).Style.NumberFormat.Format = "$#,##0.00";
+            sheet.Column(17).Style.NumberFormat.Format = "$#,##0.00";
 
             sheet.Columns().AdjustToContents();
         }
+
+        private void CreateMileageSheet(IXLWorksheet sheet, List<MileageTrip> trips)
+        {
+            var headers = new[] { "ID", "Trip Date", "Distance", "Unit", "Rate", "Deduction", "Purpose", "Destination", "Notes" };
+            for (var i = 0; i < headers.Length; i++)
+                sheet.Cell(1, i + 1).Value = headers[i];
+
+            var headerRange = sheet.Range(1, 1, 1, headers.Length);
+            headerRange.Style.Font.Bold = true;
+            headerRange.Style.Fill.BackgroundColor = XLColor.LightSteelBlue;
+            headerRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            int row = 2;
+            foreach (var trip in trips.OrderByDescending(t => t.TripDate))
+            {
+                sheet.Cell(row, 1).Value = trip.Id.ToString();
+                sheet.Cell(row, 2).Value = trip.TripDate.Date;
+                sheet.Cell(row, 3).Value = trip.Distance;
+                sheet.Cell(row, 4).Value = trip.DistanceUnit;
+                sheet.Cell(row, 5).Value = trip.RatePerUnit;
+                sheet.Cell(row, 6).Value = trip.Deduction;
+                sheet.Cell(row, 7).Value = trip.Purpose ?? "";
+                sheet.Cell(row, 8).Value = trip.Destination ?? "";
+                sheet.Cell(row, 9).Value = trip.Notes ?? "";
+                row++;
+            }
+
+            sheet.Column(2).Style.NumberFormat.Format = "yyyy-mm-dd";
+            sheet.Column(5).Style.NumberFormat.Format = "0.000";
+            sheet.Column(6).Style.NumberFormat.Format = "#,##0.00";
+            sheet.Columns().AdjustToContents();
+        }
+
+        /// <summary>
+        /// Trips are matched by ID, so re-importing an export updates rather than duplicates.
+        /// The Deduction column is ignored: it is always distance × rate.
+        /// </summary>
+        private async Task<(int Added, int Updated)> ImportMileageSheet(IXLWorksheet sheet)
+        {
+            int added = 0, updated = 0;
+            var existing = (await _dataService.GetAllAsync<MileageTrip>()).ToDictionary(t => t.Id);
+
+            foreach (var row in sheet.RowsUsed().Skip(1))
+            {
+                if (row.Cell(3).IsEmpty() || !row.Cell(3).TryGetValue<double>(out var distance) || distance <= 0)
+                    continue;
+
+                var unit = row.Cell(4).GetString().Trim();
+                var trip = new MileageTrip
+                {
+                    TripDate = row.Cell(2).GetDateTime().Date,
+                    Distance = (decimal)distance,
+                    DistanceUnit = string.Equals(unit, MileageService.Kilometers, StringComparison.OrdinalIgnoreCase)
+                        ? MileageService.Kilometers
+                        : MileageService.Miles,
+                    RatePerUnit = row.Cell(5).TryGetValue<double>(out var rate) && rate > 0 ? (decimal)rate : 0m,
+                    Purpose = NullIfBlank(row.Cell(7).GetString()),
+                    Destination = NullIfBlank(row.Cell(8).GetString()),
+                    Notes = NullIfBlank(row.Cell(9).GetString())
+                };
+
+                if (Guid.TryParse(row.Cell(1).GetString(), out var id))
+                {
+                    trip.Id = id;
+                    if (existing.TryGetValue(id, out var old))
+                    {
+                        trip.CreatedDate = old.CreatedDate;
+                        updated++;
+                    }
+                    else
+                    {
+                        added++;
+                    }
+                }
+                else
+                {
+                    added++;
+                }
+
+                await _dataService.SaveAsync(trip);
+            }
+
+            return (added, updated);
+        }
+
+        private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
         private void CreateExpensesSheet(IXLWorksheet sheet, List<Expense> expenses)
         {
@@ -267,7 +378,7 @@ namespace StockAndFlow.Services
             sheet.Cell(23, 1).Value = "5. Enter Sale Date (YYYY-MM-DD HH:MM format)";
             sheet.Cell(24, 1).Value = "6. Copy the Inventory Item ID from the Inventory sheet";
             sheet.Cell(25, 1).Value = "7. Enter Item Name, Quantity, Sale Price, Cost Price";
-            sheet.Cell(26, 1).Value = "8. Revenue, COGS, and Profit will calculate automatically";
+            sheet.Cell(26, 1).Value = "8. Revenue, COGS, and Profit will calculate automatically (Profit subtracts Discount, Platform Fee and Shipping Cost)";
 
             sheet.Cell(28, 1).Value = "ADDING AN EXPENSE:";
             sheet.Cell(28, 1).Style.Font.Bold = true;
@@ -339,6 +450,14 @@ namespace StockAndFlow.Services
                     var expResult = await ImportExpensesSheet(workbook.Worksheet("Expenses"));
                     result.ExpensesAdded = expResult.Added;
                     result.ExpensesUpdated = expResult.Updated;
+                }
+
+                // Import Mileage (absent from spreadsheets exported before the mileage log)
+                if (workbook.Worksheets.Contains("Mileage"))
+                {
+                    var mileageResult = await ImportMileageSheet(workbook.Worksheet("Mileage"));
+                    result.MileageAdded = mileageResult.Added;
+                    result.MileageUpdated = mileageResult.Updated;
                 }
 
                 // Commit transaction before recording import history
@@ -450,6 +569,27 @@ namespace StockAndFlow.Services
                                         || sold.Trim().Equals("false", StringComparison.OrdinalIgnoreCase));
                 }
 
+                // Variants: the group id ties the rows of one product together. A row with a
+                // variant name but no usable id is left as an ordinary item rather than guessed at.
+                if (headers.ContainsKey("Variant Group ID"))
+                {
+                    var variant = ReadString(row, headers, "Variant");
+                    if (Guid.TryParse(ReadString(row, headers, "Variant Group ID"), out var groupId)
+                        && !string.IsNullOrWhiteSpace(variant))
+                    {
+                        var product = ReadString(row, headers, "Product Name");
+                        item.VariantGroupId = groupId;
+                        item.VariantName = variant.Trim();
+                        item.ProductName = string.IsNullOrWhiteSpace(product) ? name : product.Trim();
+                    }
+                    else
+                    {
+                        item.VariantGroupId = null;
+                        item.VariantName = null;
+                        item.ProductName = null;
+                    }
+                }
+
                 item.LastModifiedDate = DateTime.Now;
 
                 await _inventoryService.CreateOrUpdateItemAsync(item);
@@ -492,6 +632,15 @@ namespace StockAndFlow.Services
                 var saleUnit = ReadString(row, headers, "Unit");
                 if (!string.IsNullOrWhiteSpace(saleUnit))
                     sale.UnitOfMeasure = saleUnit;
+
+                // True-profit columns; absent from older exports, where they default to none.
+                sale.DiscountAmount = Math.Max(0, ReadDecimal(row, headers, "Discount") ?? 0);
+                sale.PlatformFee = Math.Max(0, ReadDecimal(row, headers, "Platform Fee") ?? 0);
+                sale.ShippingCost = Math.Max(0, ReadDecimal(row, headers, "Shipping Cost") ?? 0);
+                var paymentMethod = ReadString(row, headers, "Payment Method");
+                sale.PaymentMethod = string.IsNullOrWhiteSpace(paymentMethod) ? null : paymentMethod.Trim();
+                var salesChannel = ReadString(row, headers, "Sales Channel");
+                sale.SalesChannel = string.IsNullOrWhiteSpace(salesChannel) ? null : salesChannel.Trim();
 
                 // Set TransactionId if it exists, otherwise generate new
                 if (!string.IsNullOrWhiteSpace(transactionIdStr) && Guid.TryParse(transactionIdStr, out var transactionId))
@@ -751,6 +900,8 @@ namespace StockAndFlow.Services
         public int SalesUpdated { get; set; }
         public int ExpensesAdded { get; set; }
         public int ExpensesUpdated { get; set; }
+        public int MileageAdded { get; set; }
+        public int MileageUpdated { get; set; }
 
         public string GetSummary()
         {
@@ -758,6 +909,8 @@ namespace StockAndFlow.Services
             summary += $"Inventory: {InventoryAdded} added, {InventoryUpdated} updated\n";
             summary += $"Sales: {SalesAdded} added\n";
             summary += $"Expenses: {ExpensesAdded} added\n";
+            if (MileageAdded + MileageUpdated > 0)
+                summary += $"Mileage trips: {MileageAdded} added, {MileageUpdated} updated\n";
             return summary;
         }
     }

@@ -11,6 +11,8 @@
 	<!-- RevenueCat's Play Services dependency merges in AD_ID, but this app declares
 	     "no advertising ID" on Play Console (no ads, no ad-ID collection) — strip it. -->
 	<uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+	<!-- Morning restock reminder. Requested only when the user turns the reminder on. -->
+	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<!-- Barcode scanner -->
 	<uses-permission android:name="android.permission.CAMERA" />
 	<uses-feature android:name="android.hardware.camera" android:required="false" />

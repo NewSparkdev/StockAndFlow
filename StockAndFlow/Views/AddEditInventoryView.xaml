@@ -74,6 +74,20 @@
                 <TextBlock Text="Name *" Style="{StaticResource LabelStyle}"/>
                 <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
 
+                <!-- Variant: only for an item that is one variant of a product, where the
+                     field above holds the product name shared by all its variants -->
+                <StackPanel>
+                    <StackPanel.Resources>
+                        <BooleanToVisibilityConverter x:Key="VariantVisibility"/>
+                    </StackPanel.Resources>
+                    <StackPanel.Visibility>
+                        <Binding Path="IsVariant" Converter="{StaticResource VariantVisibility}"/>
+                    </StackPanel.Visibility>
+                    <TextBlock Text="Variant *" Style="{StaticResource LabelStyle}"/>
+                    <TextBox Text="{Binding VariantName, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="{Binding VariantHint}" Foreground="Gray" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+
                 <!-- SKU -->
                 <TextBlock Text="SKU" Style="{StaticResource LabelStyle}"/>
                 <TextBox Text="{Binding Sku, UpdateSourceTrigger=PropertyChanged}"/>

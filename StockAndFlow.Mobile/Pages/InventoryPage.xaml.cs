@@ -15,6 +15,7 @@ public partial class InventoryPage : ContentView, ISectionView
 		_viewModel = viewModel;
 		Actions = new[]
 		{
+			new NavAction("Count", new Command(async () => await StockCountPage.OpenAsync())),
 			new NavAction("Add", viewModel.AddItemCommand),
 			new NavAction("Refresh", viewModel.RefreshCommand),
 		};
@@ -28,6 +29,11 @@ public partial class InventoryPage : ContentView, ISectionView
 	{
 		if (sender is BindableObject b && b.BindingContext is InventoryItem item)
 			_viewModel.SelectedItem = item;
+	}
+
+	private async void OnLowStockTapped(object? sender, TappedEventArgs e)
+	{
+		await ReorderListPage.OpenAsync();
 	}
 
 	private void OnRowTapped(object sender, TappedEventArgs e)

@@ -21,6 +21,19 @@ namespace StockAndFlow.Services
         Task RollbackAsync();
     }
 
+    /// <summary>
+    /// Implemented by data services whose whole store can be copied out to, and replaced
+    /// from, a single database file. This is what full backup and restore is built on.
+    /// </summary>
+    public interface IDatabaseSnapshotStore
+    {
+        /// <summary>Writes a consistent copy of the whole database to the given file.</summary>
+        Task ExportSnapshotAsync(string destinationPath);
+
+        /// <summary>Replaces all data with the contents of the given database file.</summary>
+        Task ImportSnapshotAsync(string sourcePath);
+    }
+
     public interface IDataService
     {
         Task InitializeAsync();

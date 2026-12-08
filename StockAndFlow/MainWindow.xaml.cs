@@ -71,6 +71,21 @@ public partial class MainWindow : Window
         }
     }
 
+    // The screens below work from the same services as the phone app; each is a dialog of
+    // its own, so the main window only has to open it.
+
+    private void OnReorderListClick(object sender, RoutedEventArgs e) =>
+        new Views.Dialogs.ReorderListDialog(App.Services) { Owner = this }.ShowDialog();
+
+    private void OnStockCountClick(object sender, RoutedEventArgs e) =>
+        new Views.Dialogs.StockCountDialog(App.Services) { Owner = this }.ShowDialog();
+
+    private void OnMileageClick(object sender, RoutedEventArgs e) =>
+        new Views.Dialogs.MileageDialog(App.Services) { Owner = this }.ShowDialog();
+
+    private void OnTaxReportClick(object sender, RoutedEventArgs e) =>
+        new Views.Dialogs.TaxReportDialog(App.Services) { Owner = this }.ShowDialog();
+
     private void OnShopifySettingsClick(object sender, RoutedEventArgs e)
     {
         var viewModel = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions

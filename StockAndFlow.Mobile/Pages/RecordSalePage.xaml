@@ -55,6 +55,52 @@
                     </CollectionView.ItemTemplate>
                 </CollectionView>
 
+                <Label Text="Sale details (optional)" FontAttributes="Bold" FontSize="16" Margin="0,6,0,0" />
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Grid.Column="0" Spacing="4">
+                        <Label Text="Sold on" />
+                        <Picker ItemsSource="{Binding SalesChannels}"
+                                SelectedItem="{Binding SelectedSalesChannel}"
+                                Title="Where it sold" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Label Text="Paid by" />
+                        <Picker ItemsSource="{Binding PaymentMethods}"
+                                SelectedItem="{Binding SelectedPaymentMethod}"
+                                Title="Payment method" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Grid.Column="0" Spacing="4">
+                        <Label Text="Discount" />
+                        <Entry Text="{Binding DiscountAmount}" Keyboard="Numeric">
+                            <Entry.Behaviors>
+                                <beh:NumericEntryBehavior AllowDecimal="True" AllowNegative="False" />
+                            </Entry.Behaviors>
+                        </Entry>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Label Text="Fees" />
+                        <Entry Text="{Binding PlatformFee}" Keyboard="Numeric">
+                            <Entry.Behaviors>
+                                <beh:NumericEntryBehavior AllowDecimal="True" AllowNegative="False" />
+                            </Entry.Behaviors>
+                        </Entry>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="4">
+                        <Label Text="Shipping" />
+                        <Entry Text="{Binding ShippingCost}" Keyboard="Numeric">
+                            <Entry.Behaviors>
+                                <beh:NumericEntryBehavior AllowDecimal="True" AllowNegative="False" />
+                            </Entry.Behaviors>
+                        </Entry>
+                    </VerticalStackLayout>
+                </Grid>
+                <Label Style="{StaticResource Caption}"
+                       Text="Discount comes off the customer&apos;s total. Fees (marketplace, card) and shipping are what you pay, so they come off your profit." />
+
                 <Label Text="Notes" />
                 <Editor Text="{Binding Notes}" HeightRequest="70" />
 
@@ -65,6 +111,10 @@
             <Grid ColumnDefinitions="*,Auto">
                 <Label Text="Subtotal" />
                 <Label Grid.Column="1" Text="{Binding CartSubtotal, StringFormat='{0:C2}'}" FontAttributes="Bold" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDiscount}">
+                <Label Text="Discount" />
+                <Label Grid.Column="1" Text="{Binding DiscountAmount, StringFormat='-{0:C2}'}" FontAttributes="Bold" />
             </Grid>
             <Grid ColumnDefinitions="*,Auto">
                 <Label Text="Tax" />

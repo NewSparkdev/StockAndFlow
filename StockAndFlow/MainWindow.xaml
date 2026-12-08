@@ -286,6 +286,24 @@
                                             BorderThickness="0"
                                             Cursor="Hand"
                                             ToolTip="Create a printable barcode label sheet for every product that has a code."/>
+                                    <Button Content="🛒 Reorder"
+                                            Click="OnReorderListClick"
+                                            Margin="8,0,0,0"
+                                            Padding="15,8"
+                                            Background="#D9810F"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            ToolTip="What needs restocking, grouped by supplier, with suggested amounts."/>
+                                    <Button Content="📋 Count"
+                                            Click="OnStockCountClick"
+                                            Margin="8,0,0,0"
+                                            Padding="15,8"
+                                            Background="#512BD4"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            ToolTip="Count what is on the shelves and correct the app's stock in one step."/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -388,6 +406,15 @@
                                             Foreground="White"
                                             BorderThickness="0"
                                             Cursor="Hand"/>
+                                    <Button Content="✏️ Edit"
+                                            Command="{Binding SalesViewModel.EditSaleCommand}"
+                                            Padding="15,8"
+                                            Margin="0,0,10,0"
+                                            Background="#3498DB"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            ToolTip="Change a sale, or add its fees, shipping and discount once you know them."/>
                                     <Button Content="👁️ View Details"
                                             Command="{Binding SalesViewModel.ViewDetailsCommand}"
                                             Padding="15,8"
@@ -525,10 +552,19 @@
                                     <Button Content="🔄 Refresh"
                                             Command="{Binding ExpensesViewModel.RefreshCommand}"
                                             Padding="15,8"
+                                            Margin="0,0,10,0"
                                             Background="#3498DB"
                                             Foreground="White"
                                             BorderThickness="0"
                                             Cursor="Hand"/>
+                                    <Button Content="🚗 Mileage"
+                                            Click="OnMileageClick"
+                                            Padding="15,8"
+                                            Background="#512BD4"
+                                            Foreground="White"
+                                            BorderThickness="0"
+                                            Cursor="Hand"
+                                            ToolTip="Log business trips. The year's total appears in the tax-year summary."/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -724,8 +760,12 @@
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <Button Content="📊 Export/Import" Command="{Binding ReportsViewModel.ExportImportCommand}"
-                                            Padding="15,8" Margin="0,0,10,0" Background="#9B59B6" Foreground="White" BorderThickness="0" Cursor="Hand"/>
+                                    <Button Content="🧾 Tax-year summary" Click="OnTaxReportClick"
+                                            Padding="15,8" Margin="0,0,10,0" Background="#512BD4" Foreground="White" BorderThickness="0" Cursor="Hand"
+                                            ToolTip="A year laid out the way a tax return asks for it, with a PDF and a spreadsheet for your accountant."/>
+                                    <Button Content="💾 Backup / Export" Command="{Binding ReportsViewModel.ExportImportCommand}"
+                                            Padding="15,8" Margin="0,0,10,0" Background="#9B59B6" Foreground="White" BorderThickness="0" Cursor="Hand"
+                                            ToolTip="Back up everything, restore a backup, or export and import spreadsheets."/>
                                     <Button Content="🔄 Refresh" Command="{Binding ReportsViewModel.RefreshCommand}"
                                             Padding="15,8" Background="#3498DB" Foreground="White" BorderThickness="0" Cursor="Hand"/>
                                 </StackPanel>
@@ -749,6 +789,9 @@
                                                FontSize="24" FontWeight="Bold" Foreground="#1B5E20" Margin="0,5,0,0"/>
                                     <TextBlock Text="{Binding ReportsViewModel.TotalSalesCount, StringFormat={}{0} sales}"
                                                FontSize="11" Foreground="#66BB6A" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding ReportsViewModel.TotalDiscounts, StringFormat={}after {0:C2} in discounts}"
+                                               FontSize="11" Foreground="#66BB6A" Margin="0,2,0,0"
+                                               Visibility="{Binding ReportsViewModel.HasDiscounts, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 </StackPanel>
                             </Border>
 
@@ -771,6 +814,9 @@
                                                FontSize="24" FontWeight="Bold" Foreground="#0D47A1" Margin="0,5,0,0"/>
                                     <TextBlock Text="{Binding ReportsViewModel.ProfitMargin, StringFormat={}{0:F1}% margin}"
                                                FontSize="11" Foreground="#42A5F5" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding ReportsViewModel.TotalSellingCosts, StringFormat={}after {0:C2} fees and shipping}"
+                                               FontSize="11" Foreground="#42A5F5" Margin="0,2,0,0"
+                                               Visibility="{Binding ReportsViewModel.HasSellingCosts, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                 </StackPanel>
                             </Border>
 
@@ -833,6 +879,30 @@
                                                 <DataGridTextColumn Header="Item" Binding="{Binding ItemName}" Width="*"/>
                                                 <DataGridTextColumn Header="Qty" Binding="{Binding QuantitySold}" Width="60"/>
                                                 <DataGridTextColumn Header="Revenue" Binding="{Binding Revenue, StringFormat=C0}" Width="80"/>
+                                                <DataGridTextColumn Header="Profit" Binding="{Binding Profit, StringFormat=C0}" Width="80"/>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Profit by channel: appears once a sale has been tagged with where it sold -->
+                                <Border Background="White" Padding="15" Margin="0,0,0,20" BorderBrush="#BDC3C7" BorderThickness="1"
+                                        Visibility="{Binding ReportsViewModel.HasSalesByChannel, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <StackPanel>
+                                        <TextBlock Text="🛍️ Profit by Channel" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+                                        <DataGrid ItemsSource="{Binding ReportsViewModel.SalesByChannel}"
+                                                  AutoGenerateColumns="False"
+                                                  IsReadOnly="True"
+                                                  HeadersVisibility="Column"
+                                                  GridLinesVisibility="Horizontal"
+                                                  RowBackground="White"
+                                                  AlternatingRowBackground="#F8F9FA"
+                                                  MaxHeight="300">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Channel" Binding="{Binding Channel}" Width="*"/>
+                                                <DataGridTextColumn Header="Sales" Binding="{Binding SalesCount}" Width="55"/>
+                                                <DataGridTextColumn Header="Revenue" Binding="{Binding Revenue, StringFormat=C0}" Width="80"/>
+                                                <DataGridTextColumn Header="Fees + ship" Binding="{Binding SellingCosts, StringFormat=C0}" Width="85"/>
                                                 <DataGridTextColumn Header="Profit" Binding="{Binding Profit, StringFormat=C0}" Width="80"/>
                                             </DataGrid.Columns>
                                         </DataGrid>

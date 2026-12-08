@@ -2,26 +2,42 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="StockAndFlow.Mobile.Pages.ExportImportPage"
-             Title="Export / Import">
+             Title="Backup &amp; Export">
 
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="16">
 
-            <Label Text="Export your data to an Excel file you can back up or share, or import data from a previously exported file."
+            <Label Text="Your data lives only on this device. Keep a backup somewhere else so a lost or broken phone doesn't take your records with it."
                    TextColor="Gray" />
 
             <Border Stroke="#512BD4" StrokeThickness="1" Padding="16" StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Export" FontSize="18" FontAttributes="Bold" />
-                    <Label Text="Saves an .xlsx to your Downloads folder (in a &quot;Stock &amp; Flow&quot; folder), with the option to share a copy." TextColor="Gray" FontSize="13" />
+                    <Label Text="Full backup" FontSize="18" FontAttributes="Bold" />
+                    <Label Text="One file with everything: inventory, sales, expenses, customers, recipes, business details and photos. Free, always."
+                           TextColor="Gray" FontSize="13" />
+                    <Label x:Name="LastBackupLabel" Text="Last backup: —" FontSize="13" FontAttributes="Bold" />
+                    <Label x:Name="BackupHintLabel" TextColor="Gray" FontSize="12" />
+                    <Button x:Name="BackupButton" Text="Back up now" Clicked="OnBackupClicked" />
+                    <Button x:Name="RestoreButton" Text="Restore from a backup" Clicked="OnRestoreClicked"
+                            Style="{StaticResource SecondaryButton}" />
+                    <Label Text="Restoring replaces everything currently in the app with the contents of the backup."
+                           TextColor="Gray" FontSize="12" />
+                    <Label x:Name="RestoreHintLabel" TextColor="Gray" FontSize="12" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Stroke="#512BD4" StrokeThickness="1" Padding="16" StrokeShape="RoundRectangle 12">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Export to Excel" FontSize="18" FontAttributes="Bold" />
+                    <Label Text="A spreadsheet of your inventory, sales and expenses to open, edit or hand to your accountant. Saved to Downloads (in a &quot;Stock &amp; Flow&quot; folder), with the option to share a copy." TextColor="Gray" FontSize="13" />
                     <Button x:Name="ExportButton" Text="Export to Excel" Clicked="OnExportClicked" />
                 </VerticalStackLayout>
             </Border>
 
             <Border Stroke="#512BD4" StrokeThickness="1" Padding="16" StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="10">
-                    <Label Text="Import" FontSize="18" FontAttributes="Bold" />
-                    <Label Text="Pick a previously exported .xlsx file to import." TextColor="Gray" FontSize="13" />
+                    <Label Text="Import from Excel" FontSize="18" FontAttributes="Bold" />
+                    <Label Text="Pick a previously exported .xlsx file to add or update records." TextColor="Gray" FontSize="13" />
                     <Label Text="This opens your phone's file browser. Tap the ☰ menu, go to Downloads › Stock &amp; Flow to find your export. Press Back to cancel and return here."
                            TextColor="Gray" FontSize="12" />
                     <Button x:Name="ImportButton" Text="Import from Excel" Clicked="OnImportClicked" />

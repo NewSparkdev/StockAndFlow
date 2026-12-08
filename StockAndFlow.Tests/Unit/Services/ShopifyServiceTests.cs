@@ -291,6 +291,189 @@ public class ShopifyServiceTests : IDisposable
         item.QuantityOnHand.Should().Be(48m);
     }
 
+    // --- Products with several variants ---
+
+    private const string TeeJson = """
+        {
+          "products": [
+            {
+              "id": 8100,
+              "title": "Logo Tee",
+              "product_type": "Clothing",
+              "variants": [
+                { "id": 9101, "title": "Small", "price": "20.00", "sku": "TEE-S", "inventory_quantity": 5, "inventory_item_id": 7101 },
+                { "id": 9102, "title": "Medium", "price": "20.00", "sku": "TEE-M", "inventory_quantity": 8, "inventory_item_id": 7102 },
+                { "id": 9103, "title": "Large", "price": "22.00", "sku": "TEE-L", "inventory_quantity": 0, "inventory_item_id": 7103 }
+              ]
+            }
+          ]
+        }
+        """;
+
+    private const string TeeOrderJson = """
+        {
+          "orders": [
+            {
+              "id": 5100,
+              "order_number": 1100,
+              "created_at": "2026-12-01T10:15:00-05:00",
+              "line_items": [
+                { "product_id": 8100, "variant_id": 9102, "quantity": 3, "price": "20.00" }
+              ]
+            }
+          ]
+        }
+        """;
+
+    [Fact]
+    public async Task SyncProducts_ImportsEveryVariant_AsOneVariantGroup()
+    {
+        await ConfigureAsync();
+        _handler.Respond("products.json", TeeJson);
+
+        await _service.SyncProductsAsync();
+
+        var items = await _inventoryService.GetAllItemsAsync();
+        items.Should().HaveCount(3, "each Shopify variant has its own stock, so each needs its own item");
+        items.Select(i => i.VariantGroupId).Distinct().Should().ContainSingle()
+            .Which.Should().NotBeNull("the variants of one product belong to one group");
+        items.Should().OnlyContain(i => i.ProductName == "Logo Tee" && i.ShopifyProductId == "8100");
+
+        var group = VariantService.BuildGroups(items).Single();
+        group.Variants.Select(v => v.Name).Should().Equal(
+            new[] { "Logo Tee - Small", "Logo Tee - Medium", "Logo Tee - Large" },
+            "variants keep the order Shopify lists them in");
+
+        var large = items.Single(i => i.VariantName == "Large");
+        large.ShopifyVariantId.Should().Be("9103");
+        large.Sku.Should().Be("TEE-L");
+        large.SalePrice.Should().Be(22.00m);
+        large.QuantityOnHand.Should().Be(0m);
+        items.Single(i => i.VariantName == "Medium").QuantityOnHand.Should().Be(8m);
+    }
+
+    [Fact]
+    public async Task SyncProducts_SecondSync_DoesNotDuplicateVariants_OrTouchTheirStock()
+    {
+        await ConfigureAsync();
+        _handler.Respond("products.json", TeeJson);
+        await _service.SyncProductsAsync();
+
+        var medium = (await _inventoryService.GetAllItemsAsync()).Single(i => i.VariantName == "Medium");
+        medium.QuantityOnHand = 6m; // two sold at a market
+        await _inventoryService.CreateOrUpdateItemAsync(medium);
+
+        await _service.SyncProductsAsync();
+
+        var items = await _inventoryService.GetAllItemsAsync();
+        items.Should().HaveCount(3);
+        items.Single(i => i.VariantName == "Medium").QuantityOnHand.Should().Be(6m);
+    }
+
+    [Fact]
+    public async Task SyncProducts_ItemImportedBeforeVariants_BecomesTheFirstVariant()
+    {
+        // Earlier versions imported only the first variant, as a plain item named after the product.
+        await ConfigureAsync();
+        var bom = new BomService(_dataService);
+        var service = new ShopifyService(_dataService, _inventoryService, _salesService, _handler, bom);
+        await service.InitializeAsync();
+
+        var cotton = await _inventoryService.CreateOrUpdateItemAsync(new InventoryItem { Name = "Cotton", QuantityOnHand = 100m });
+        var legacy = await _inventoryService.CreateOrUpdateItemAsync(new InventoryItem
+        {
+            Name = "Logo Tee",
+            ShopifyProductId = "8100",
+            ShopifyVariantId = "9101",
+            SalePrice = 20m,
+            CostPerUnit = 6m,
+            Supplier = "Blank Shirts Co",
+            QuantityOnHand = 2m
+        });
+        await bom.SaveComponentsForItemAsync(legacy.Id, new[]
+        {
+            new BomComponent { ComponentItemId = cotton.Id, QuantityPerUnit = 1.5m }
+        });
+        _handler.Respond("products.json", TeeJson);
+
+        await service.SyncProductsAsync();
+
+        var items = (await _inventoryService.GetAllItemsAsync()).Where(i => i.ShopifyProductId == "8100").ToList();
+        items.Should().HaveCount(3);
+
+        var small = items.Single(i => i.Id == legacy.Id);
+        small.Name.Should().Be("Logo Tee - Small");
+        small.VariantName.Should().Be("Small");
+        small.QuantityOnHand.Should().Be(2m, "its stock is the local count, which a sync never overwrites");
+
+        var medium = items.Single(i => i.VariantName == "Medium");
+        medium.VariantGroupId.Should().Be(small.VariantGroupId);
+        medium.CostPerUnit.Should().Be(6m, "a new variant starts from the details its product already has");
+        medium.Supplier.Should().Be("Blank Shirts Co");
+        medium.QuantityOnHand.Should().Be(8m, "a variant with no local count yet starts from Shopify's");
+        (await bom.GetComponentsForItemAsync(medium.Id)).Should().ContainSingle()
+            .Which.QuantityPerUnit.Should().Be(1.5m, "the recipe is shared, so selling it uses materials too");
+    }
+
+    [Fact]
+    public async Task SyncProducts_LinksAVariantAddedInTheApp_InsteadOfDuplicatingIt()
+    {
+        await ConfigureAsync();
+        var groupId = Guid.NewGuid();
+        await _inventoryService.CreateOrUpdateItemAsync(new InventoryItem
+        {
+            Name = "Logo Tee - Small", ProductName = "Logo Tee", VariantName = "Small", VariantGroupId = groupId,
+            ShopifyProductId = "8100", ShopifyVariantId = "9101", QuantityOnHand = 5m
+        });
+        var local = await _inventoryService.CreateOrUpdateItemAsync(new InventoryItem
+        {
+            Name = "Logo Tee - medium", ProductName = "Logo Tee", VariantName = "medium", VariantGroupId = groupId,
+            QuantityOnHand = 4m
+        });
+        _handler.Respond("products.json", TeeJson);
+
+        await _service.SyncProductsAsync();
+
+        var items = await _inventoryService.GetAllItemsAsync();
+        items.Should().HaveCount(3, "Small and Medium already existed; only Large is new");
+        var medium = items.Single(i => i.Id == local.Id);
+        medium.ShopifyVariantId.Should().Be("9102");
+        medium.QuantityOnHand.Should().Be(4m);
+        items.Should().OnlyContain(i => i.VariantGroupId == groupId);
+    }
+
+    [Fact]
+    public async Task SyncOrders_TakesStockFromTheVariantThatSold()
+    {
+        await ConfigureAsync();
+        _handler.Respond("products.json", TeeJson);
+        _handler.Respond("orders.json", TeeOrderJson);
+
+        await _service.SyncProductsAsync();
+        await _service.SyncOrdersAsync();
+
+        var items = await _inventoryService.GetAllItemsAsync();
+        items.Single(i => i.VariantName == "Medium").QuantityOnHand.Should().Be(5m, "3 of the 8 Mediums sold");
+        items.Single(i => i.VariantName == "Small").QuantityOnHand.Should().Be(5m,
+            "the variants share a product id, which must not send the sale to the first of them");
+    }
+
+    [Fact]
+    public async Task SyncProducts_SingleDefaultVariant_StaysAPlainItem()
+    {
+        await ConfigureAsync();
+        _handler.Respond("products.json", """
+            { "products": [ { "id": 8200, "title": "Gift Card Holder", "variants": [
+                { "id": 9200, "title": "Default Title", "price": "4.00", "inventory_quantity": 9 } ] } ] }
+            """);
+
+        await _service.SyncProductsAsync();
+
+        var item = (await _inventoryService.GetAllItemsAsync()).Single();
+        item.Name.Should().Be("Gift Card Holder");
+        item.IsVariant.Should().BeFalse();
+    }
+
     [Fact]
     public async Task TestConnection_True_ForValidShopResponse()
     {

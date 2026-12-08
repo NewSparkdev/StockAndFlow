@@ -59,7 +59,9 @@ public sealed class MauiEditorPresenter : IEditorPresenter
 			item,
 			this,
 			_services.GetRequiredService<BomService>(),
-			_services.GetRequiredService<InventoryService>()));
+			_services.GetRequiredService<InventoryService>(),
+			_services.GetRequiredService<VariantService>(),
+			_services.GetRequiredService<EntitlementService>()));
 
 	public Task ShowAddExpenseAsync() =>
 		PushAsync(new AddEditExpensePage(Create<AddEditExpenseViewModel>()));
@@ -84,8 +86,17 @@ public sealed class MauiEditorPresenter : IEditorPresenter
 	public Task ShowRecordSaleAsync() =>
 		PushAsync(new RecordSalePage(Create<RecordSaleViewModel>()));
 
-	public Task ShowEditSaleAsync(SaleTransaction sale) =>
-		PushAsync(new EditSalePage(Create<EditSaleViewModel>(sale)));
+	public async Task ShowEditSaleAsync(SaleTransaction sale)
+	{
+		// Completes when the editor goes away, not when it opens: the details page underneath
+		// refreshes as soon as this returns, and must show the saved fees, discount and
+		// channel rather than the values from before the edit.
+		var page = new EditSalePage(Create<EditSaleViewModel>(sale));
+		var closed = new TaskCompletionSource();
+		page.Disappearing += (_, _) => closed.TrySetResult();
+		await PushAsync(page);
+		await closed.Task;
+	}
 
 	public Task ShowSaleDetailsAsync(SaleTransaction sale) =>
 		PushAsync(new SaleDetailsPage(Create<SaleDetailsViewModel>(sale)));
