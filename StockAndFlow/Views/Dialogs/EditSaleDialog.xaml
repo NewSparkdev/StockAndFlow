@@ -1,0 +1,116 @@
+<Window x:Class="StockAndFlow.Views.Dialogs.EditSaleDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Edit sale"
+        Width="640"
+        Height="720"
+        MinWidth="520"
+        MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource AppBackground}">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="{Binding DialogTitle}" Style="{StaticResource PageTitle}" Margin="0,0,0,12"/>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,0">
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Date" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <DatePicker SelectedDate="{Binding SaleDate}" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="Items" Style="{StaticResource SectionTitle}" Margin="0,0,0,6"/>
+                        <ItemsControl ItemsSource="{Binding Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="110"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding ItemName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                            <TextBlock Text="Quantity" Style="{StaticResource Caption}"/>
+                                            <TextBox Text="{Binding Quantity, UpdateSourceTrigger=LostFocus}" TextAlignment="Right"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                            <TextBlock Text="Price each" Style="{StaticResource Caption}"/>
+                                            <TextBox Text="{Binding SalePricePerUnit, UpdateSourceTrigger=LostFocus, StringFormat=N2}" TextAlignment="Right"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Changing a quantity moves stock by the difference, for the item and for any materials in its recipe."/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Sale details" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                   Text="Marketplaces often only show the final fee after an order settles, so fill these in when you know them. Each amount is for the whole sale."/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Discount given" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding DiscountAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" TextAlignment="Right"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="4,0,4,0">
+                                <TextBlock Text="Fees you paid" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding PlatformFee, UpdateSourceTrigger=LostFocus, StringFormat=N2}" TextAlignment="Right"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                                <TextBlock Text="Shipping you paid" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding ShippingCost, UpdateSourceTrigger=LostFocus, StringFormat=N2}" TextAlignment="Right"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="Where it sold" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <ComboBox ItemsSource="{Binding SalesChannels}" SelectedItem="{Binding SelectedSalesChannel}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                <TextBlock Text="How they paid" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <ComboBox ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding SelectedPaymentMethod}"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Customer name" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBox Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
+                        <TextBlock Text="Customer email" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBox Text="{Binding CustomerEmail, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
+                        <TextBlock Text="Notes" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" Height="60" TextWrapping="Wrap"
+                                 AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Cancel" IsCancel="True" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" MinWidth="90"/>
+            <Button Content="Save changes" Command="{Binding SaveCommand}" Style="{StaticResource SuccessButton}"/>
+        </StackPanel>
+    </Grid>
+</Window>

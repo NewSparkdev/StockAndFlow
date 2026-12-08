@@ -24,6 +24,19 @@ namespace StockAndFlow.Views.Dialogs
             };
 
             Loaded += async (_, _) => await viewModel.InitializeAsync();
+
+            // The fee rates and target margin describe how the seller trades, not one item,
+            // so the last ones used carry over to the next item instead of being retyped.
+            PricingHelpPreferences.ApplyTo(viewModel);
+            viewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(AddEditInventoryViewModel.FeePercent)
+                    or nameof(AddEditInventoryViewModel.FeeFixed)
+                    or nameof(AddEditInventoryViewModel.TargetMarginPercent))
+                {
+                    PricingHelpPreferences.Remember(viewModel);
+                }
+            };
         }
 
         private void OnMakeBarcodeClick(object sender, RoutedEventArgs e)

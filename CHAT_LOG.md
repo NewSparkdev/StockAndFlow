@@ -1010,7 +1010,48 @@ Added to PR #6 on 2026-12-07.
   run; the free-plan cap prompt was not exercised; **Shopify sync still imports only the
   first variant of a Shopify product** and does not create a group; Reports do not roll
   sales up by product; no option matrix (size x colour is typed as "Small / Red"); the
-  inventory list is flat; WPF cannot create variants.
+  inventory list is flat; WPF cannot create variants. *(Shopify variants and the WPF
+  screens were done in §4.34.)*
+
+### 4.34 Pre-release pass: desktop screens, Shopify variants, CI pin (2026-12-08, branch `feature/variants`)
+Closing the open items of §4.29–4.33 before the release that ships them.
+- **Desktop (WPF) screens for all eight features.** Inventory tab: **Reorder**
+  (`ReorderListDialog`) and **Count** (`StockCountDialog`: Counted box and Same button per
+  row, search / category / left-to-count / differences-only filters, a scan box for a USB
+  scanner, review before applying). Sales: **Record Sale** gained channel, payment,
+  discount, fees and shipping with "Profit after fees"; **Sale Details** shows them and
+  opens the new `EditSaleDialog` (the shared `EditSaleViewModel`). Expenses: **Mileage**
+  (`MileageDialog`, `MileageTripDialog`). Reports: **Tax-year summary**
+  (`TaxReportDialog`, PDF and spreadsheet), **Backup / Export** (the old export dialog now
+  leads with Back up everything / Restore from a backup), Profit by Channel table. Item
+  editor: **Pricing help** card and the Variant field; item details: Variants section
+  with Add variants / Separate. A backup reminder appears at start when one is overdue.
+  The services were already in Core; `App.xaml.cs` now registers them and reloads the
+  view models after a restore.
+- **Shopify sync imports every variant.** A product with several variants becomes one
+  variant group (matched by `ShopifyVariantId`); an item imported before this becomes the
+  first variant; a variant added in the app with the same name is linked rather than
+  duplicated; new variants copy cost, category, recipe and so on from a sibling. Order
+  import takes stock from the variant that sold, falling back to the product only when
+  the variant is unknown. A product with only Shopify's "Default Title" stays a plain item.
+- **CI**: the macOS runner image now ships the .NET 11 SDK, which broke the pinned MAUI
+  workload-set install. Both release workflows write a `global.json` pinning SDK 10.0.4xx
+  before installing workloads.
+- **Figures checked 2026-12-08**: IRS business mileage rates for 2026 (72.5c Jan-Jun, 76c
+  from 1 Jul) match `MileageService.UsBusinessRates`; the 2027 rate had not been published.
+  Marketplace fee presets match the platforms' current published rates.
+- **Verified**: 6 new `ShopifyServiceTests`; 361 of 362 tests pass locally — the one
+  failure is `LoadTests.Load_10000Sales_CompletesInReasonableTime`, a wall-clock limit on
+  data code this work does not touch. Every desktop screen was run against a seeded
+  database: reorder list, a count entered and applied, a sale recorded with discount/fees/
+  shipping then edited, a trip added, tax summary saved as PDF, backup then restore of the
+  same file, pricing help with the Etsy preset, variants added to an item.
+- **Found and fixed while testing**: a count typed in one row was wiped when another row's
+  save finished (rows whose stored count is unchanged are no longer redrawn); Record Sale's
+  item list was squeezed to one row by the new fields.
+- **Not done / not verified**: the tax summary's spreadsheet export and the Excel import
+  path were not run on desktop; the Shopify variant import was not run against a live
+  store; Reports still do not roll sales up by product.
 
 ---
 

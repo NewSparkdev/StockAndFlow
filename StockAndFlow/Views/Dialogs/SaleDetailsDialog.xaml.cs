@@ -20,6 +20,16 @@ namespace StockAndFlow.Views.Dialogs
                 DialogResult = result;
                 Close();
             };
+
+            // After an edit the same transaction object comes back with new figures. Its
+            // totals are computed, so nothing announces them; re-attaching redraws them all.
+            viewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(SaleDetailsViewModel.Transaction))
+                    return;
+                DataContext = null;
+                DataContext = viewModel;
+            };
         }
     }
 }

@@ -8,6 +8,8 @@
         Background="#F5F5F5">
 
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+
         <Style TargetType="TextBlock" x:Key="LabelStyle">
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="#2C3E50"/>
@@ -170,6 +172,30 @@
                                           FontWeight="Bold"/>
                             </StackPanel>
                         </Grid>
+
+                        <!-- What came off the sale: only the lines that apply are shown -->
+                        <StackPanel Visibility="{Binding Transaction.HasDiscount, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="Discount given" Style="{StaticResource LabelStyle}"/>
+                            <TextBlock Text="{Binding Transaction.DiscountAmount, Mode=OneWay, StringFormat=C2}" Style="{StaticResource ValueStyle}"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Transaction.HasPlatformFee, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="Marketplace and payment fees" Style="{StaticResource LabelStyle}"/>
+                            <TextBlock Text="{Binding Transaction.PlatformFee, Mode=OneWay, StringFormat=C2}" Style="{StaticResource ValueStyle}" Foreground="#E74C3C"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Transaction.HasShippingCost, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="Shipping you paid" Style="{StaticResource LabelStyle}"/>
+                            <TextBlock Text="{Binding Transaction.ShippingCost, Mode=OneWay, StringFormat=C2}" Style="{StaticResource ValueStyle}" Foreground="#E74C3C"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Transaction.HasSalesChannel, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="Where it sold" Style="{StaticResource LabelStyle}"/>
+                            <TextBlock Text="{Binding Transaction.SalesChannel, Mode=OneWay}" Style="{StaticResource ValueStyle}"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Transaction.HasPaymentMethod, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="How they paid" Style="{StaticResource LabelStyle}"/>
+                            <TextBlock Text="{Binding Transaction.PaymentMethod, Mode=OneWay}" Style="{StaticResource ValueStyle}"/>
+                        </StackPanel>
+                        <TextBlock Text="Profit is what is left after cost, fees and shipping. Use Edit sale to add fees once a marketplace order has settled."
+                                   FontSize="11" Foreground="#7F8C8D" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
@@ -222,6 +248,17 @@
                        BorderThickness="0"
                        FontWeight="SemiBold"
                        Cursor="Hand"/>
+
+                <Button Content="Edit sale"
+                       Command="{Binding EditCommand}"
+                       Padding="20,10"
+                       Margin="0,0,10,0"
+                       Background="#3498DB"
+                       Foreground="White"
+                       BorderThickness="0"
+                       FontWeight="SemiBold"
+                       Cursor="Hand"
+                       ToolTip="Change quantities and prices, or add fees, shipping, a discount, the sales channel and payment method."/>
 
                 <Button Content="Save Changes"
                        Command="{Binding SaveCommand}"

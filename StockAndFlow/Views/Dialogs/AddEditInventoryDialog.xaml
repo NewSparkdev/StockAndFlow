@@ -62,9 +62,16 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="20">
 
-                <!-- Name -->
-                <TextBlock Text="Name *" Style="{StaticResource LabelStyle}"/>
+                <!-- Name (the product name when this item is one variant of a product) -->
+                <TextBlock Text="{Binding NameLabel, StringFormat={}{0} *}" Style="{StaticResource LabelStyle}"/>
                 <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <!-- Variant: what sets this one apart from the product's other variants -->
+                <StackPanel Visibility="{Binding IsVariant, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="Variant *" Style="{StaticResource LabelStyle}"/>
+                    <TextBox Text="{Binding VariantName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,2"/>
+                    <TextBlock Text="{Binding VariantHint}" FontSize="11" Foreground="#7F8C8D" TextWrapping="Wrap" Margin="0,0,0,15"/>
+                </StackPanel>
 
                 <!-- SKU -->
                 <TextBlock Text="SKU" Style="{StaticResource LabelStyle}"/>
@@ -135,6 +142,59 @@
                            ToolTip="{Binding PriceHelpText}"/>
                 <TextBox Text="{Binding SalePrice, UpdateSourceTrigger=PropertyChanged, StringFormat=N2}"
                          ToolTip="{Binding PriceHelpText}"/>
+
+                <!-- Pricing help: what the price leaves after fees, and the price for a target margin -->
+                <Border Background="#FFF8E1"
+                        Padding="15"
+                        Margin="0,0,0,15"
+                        BorderBrush="#FFCA28"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Visibility="{Binding ShowPricingHelp, Converter={StaticResource BoolToVisibilityConverter}}"
+                        ToolTip="{Binding PricingHelpText}">
+                    <StackPanel>
+                        <TextBlock FontWeight="Bold" Foreground="#8D6E00" FontSize="13" Margin="0,0,0,4">Pricing help</TextBlock>
+                        <TextBlock TextWrapping="Wrap" Foreground="#8D6E00" FontSize="11" Margin="0,0,0,10"
+                                   Text="See what a sale really leaves you once a marketplace or card reader has taken its share. Nothing here is saved with the item. Hover for details."/>
+
+                        <TextBlock Text="Where you sell it" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding FeePresets}"
+                                  SelectedItem="{Binding SelectedFeePreset}"
+                                  DisplayMemberPath="Name"
+                                  Margin="0,0,0,8"
+                                  Padding="6,4"/>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="Fee %" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FeePercent, UpdateSourceTrigger=LostFocus}" Margin="0" TextAlignment="Right"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="3,0,3,0">
+                                <TextBlock Text="Flat fee per order" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding FeeFixed, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Margin="0" TextAlignment="Right"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="6,0,0,0">
+                                <TextBlock Text="Target margin %" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,3"/>
+                                <TextBox Text="{Binding TargetMarginPercent, UpdateSourceTrigger=LostFocus}" Margin="0" TextAlignment="Right"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="{Binding PricingSummary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding PricingWarning}"
+                                   Visibility="{Binding HasPricingWarning, Converter={StaticResource BoolToVisibilityConverter}}"
+                                   Foreground="#C62828" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding SuggestionText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <Button Content="Use this price"
+                                Command="{Binding ApplySuggestedPriceCommand}"
+                                HorizontalAlignment="Left"
+                                Padding="12,6"/>
+                    </StackPanel>
+                </Border>
 
                 <!-- Quantity on hand -->
                 <TextBlock Text="{Binding QuantityLabel, StringFormat={}{0} *}"

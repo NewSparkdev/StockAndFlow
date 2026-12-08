@@ -27,7 +27,15 @@ namespace StockAndFlow.Wpf.Platform
 
         private Task ShowModal(Func<Window> createWindow)
         {
-            Application.Current.Dispatcher.Invoke(() => createWindow().ShowDialog());
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                var window = createWindow();
+                // Sit on top of whichever window opened it; a dialog opened from another
+                // dialog otherwise can slip behind it.
+                if (window.Owner == null && Views.Dialogs.Ui.ActiveOwner() is { } owner && !ReferenceEquals(owner, window))
+                    window.Owner = owner;
+                window.ShowDialog();
+            });
             return Task.CompletedTask;
         }
 
@@ -41,12 +49,15 @@ namespace StockAndFlow.Wpf.Platform
             ShowModal(() => new InventoryDetailsDialog(
                 item,
                 _services.GetRequiredService<BomService>(),
-                _services.GetRequiredService<InventoryService>()));
+                _services.GetRequiredService<InventoryService>(),
+                _services.GetRequiredService<VariantService>(),
+                this));
 
         public Task ShowRecordSaleAsync() =>
             ShowModal(() => new RecordSaleDialog(Create<RecordSaleViewModel>()));
 
-        public Task ShowEditSaleAsync(SaleTransaction sale) => Task.CompletedTask; // WPF edit-sale UI not yet implemented
+        public Task ShowEditSaleAsync(SaleTransaction sale) =>
+            ShowModal(() => new EditSaleDialog(Create<EditSaleViewModel>(sale)));
 
         public Task ShowSaleDetailsAsync(SaleTransaction sale) =>
             ShowModal(() => new SaleDetailsDialog(Create<SaleDetailsViewModel>(sale)));

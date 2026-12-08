@@ -34,6 +34,7 @@ namespace StockAndFlow.Services
         private readonly IDataService _dataService;
         private readonly InventoryService _inventoryService;
         private readonly SalesService _salesService;
+        private readonly BomService? _bomService;
         private readonly HttpClient _httpClient;
 
         public event EventHandler<string>? SyncStatusChanged;
@@ -55,11 +56,14 @@ namespace StockAndFlow.Services
             IDataService dataService,
             InventoryService inventoryService,
             SalesService salesService,
-            HttpMessageHandler? httpMessageHandler = null)
+            HttpMessageHandler? httpMessageHandler = null,
+            BomService? bomService = null)
         {
             _dataService = dataService;
             _inventoryService = inventoryService;
             _salesService = salesService;
+            // Used to give a newly imported variant the recipe its siblings already have.
+            _bomService = bomService;
             // The service is a singleton, so one HttpClient for its lifetime avoids socket
             // exhaustion. The handler override exists for tests.
             _httpClient = httpMessageHandler == null
@@ -255,58 +259,200 @@ namespace StockAndFlow.Services
             }
         }
 
+        /// <summary>The title Shopify gives the only variant of a product that has no options.</summary>
+        private const string DefaultVariantTitle = "Default Title";
+
+        /// <summary>
+        /// Brings one Shopify product into inventory. A product with several variants becomes
+        /// one item per variant, tied together as a variant group, so each size or colour
+        /// keeps its own stock, code and price. A product with one variant is a plain item.
+        /// </summary>
         private async Task SyncProductToInventoryAsync(ShopifyProduct shopifyProduct, List<InventoryItem> allItems)
         {
             if (shopifyProduct == null || shopifyProduct.Id == 0 || string.IsNullOrWhiteSpace(shopifyProduct.Title))
                 return;
 
-            if (shopifyProduct.Variants == null || shopifyProduct.Variants.Count == 0)
+            var variants = (shopifyProduct.Variants ?? new List<ShopifyVariant>())
+                .Where(v => v != null && v.Id != 0)
+                .ToList();
+            if (variants.Count == 0)
                 return;
 
-            var variant = shopifyProduct.Variants[0];
-            if (variant == null)
-                return;
+            var productId = shopifyProduct.Id.ToString();
+            var title = shopifyProduct.Title.Trim();
+            var linked = allItems.Where(i => !i.IsDeleted && i.ShopifyProductId == productId).ToList();
 
-            var existingItem = allItems.FirstOrDefault(i =>
-                i.ShopifyProductId == shopifyProduct.Id.ToString());
-
-            if (existingItem != null)
+            if (variants.Count == 1)
             {
-                existingItem.Name = shopifyProduct.Title;
-                existingItem.LastModifiedDate = DateTime.Now;
-                existingItem.SalePrice = variant.Price;
-                existingItem.Sku = variant.Sku ?? existingItem.Sku;
-                existingItem.LastSyncedAt = DateTime.Now;
+                var only = variants[0];
+                var item = linked.FirstOrDefault(i => i.ShopifyVariantId == only.Id.ToString())
+                    ?? linked.FirstOrDefault();
 
-                // Stock count is NOT copied down on a routine sync. Shopify never sees
-                // in-person sales, so its number is stale the moment you sell at a market —
-                // overwriting from it silently resurrected stock that had already been sold,
-                // and (combined with order import deducting again) made counts drift.
-                // Only a deliberate "use Shopify's counts" action adopts their figure.
-                if (_adoptStockLevels)
+                if (item == null)
                 {
-                    existingItem.QuantityOnHand = variant.InventoryQuantity;
-                    _stockLevelsAdopted++;
+                    var created = NewItemFrom(shopifyProduct, only);
+                    created.Name = title;
+                    await _inventoryService.CreateOrUpdateItemAsync(created);
+                    if (!allItems.Contains(created))
+                        if (!allItems.Contains(created))
+                    allItems.Add(created);
+                    return;
                 }
 
-                await _inventoryService.CreateOrUpdateItemAsync(existingItem);
-            }
-            else
-            {
-                var newItem = new InventoryItem
+                // An item that is one of several variants here keeps its place in the group
+                // even when Shopify is down to a single variant.
+                if (item.IsVariant)
                 {
-                    Name = shopifyProduct.Title,
-                    ShopifyProductId = shopifyProduct.Id.ToString(),
-                    Category = shopifyProduct.ProductType ?? "Uncategorized",
-                    SalePrice = variant.Price,
-                    QuantityOnHand = variant.InventoryQuantity,
-                    Sku = variant.Sku ?? "",
-                    ShopifyVariantId = variant.Id.ToString(),
-                    LastSyncedAt = DateTime.Now
-                };
-
-                await _inventoryService.CreateOrUpdateItemAsync(newItem);
+                    item.ProductName = title;
+                    item.Name = VariantService.ComposeName(title, item.VariantName);
+                }
+                else
+                {
+                    item.Name = shopifyProduct.Title;
+                }
+                await UpdateLinkedItemAsync(item, only);
+                return;
             }
+
+            // Several variants. Match each to the item already linked to it; the item an
+            // earlier version imported for the whole product stands for whichever variant
+            // it was linked to (the first), or the first one when it recorded no variant.
+            var matches = new Dictionary<long, InventoryItem>();
+            foreach (var variant in variants)
+            {
+                var match = linked.FirstOrDefault(i => i.ShopifyVariantId == variant.Id.ToString());
+                if (match != null)
+                    matches[variant.Id] = match;
+            }
+
+            var unlinked = linked.FirstOrDefault(i => string.IsNullOrEmpty(i.ShopifyVariantId));
+            if (unlinked != null && !matches.ContainsKey(variants[0].Id))
+                matches[variants[0].Id] = unlinked;
+
+            var groupId = linked.Select(i => i.VariantGroupId).FirstOrDefault(id => id.HasValue) ?? Guid.NewGuid();
+
+            // Variants added in the app for this product have no Shopify link yet. One with
+            // the same name is the same variant, so it is linked instead of duplicated.
+            var localOnly = allItems
+                .Where(i => !i.IsDeleted && i.VariantGroupId == groupId && string.IsNullOrEmpty(i.ShopifyVariantId)
+                    && !matches.Values.Contains(i))
+                .ToList();
+
+            var template = matches.Values.FirstOrDefault() ?? linked.FirstOrDefault();
+            var recipe = template != null && _bomService != null
+                ? await _bomService.GetComponentsForItemAsync(template.Id)
+                : new List<BomComponent>();
+
+            var latest = allItems.Where(i => i.VariantGroupId == groupId).Select(i => i.CreatedDate)
+                .Concat(matches.Values.Select(i => i.CreatedDate))
+                .DefaultIfEmpty(DateTime.Now).Max();
+            var start = DateTime.Now > latest ? DateTime.Now : latest;
+            var createdCount = 0;
+
+            for (var index = 0; index < variants.Count; index++)
+            {
+                var variant = variants[index];
+                var variantName = VariantNameFor(variant, index);
+
+                if (!matches.TryGetValue(variant.Id, out var item))
+                {
+                    item = localOnly.FirstOrDefault(i =>
+                        string.Equals(i.VariantName?.Trim(), variantName, StringComparison.CurrentCultureIgnoreCase));
+                    if (item != null)
+                        localOnly.Remove(item);
+                }
+
+                if (item != null)
+                {
+                    // A name the seller gave the variant in the app is kept; Shopify only
+                    // supplies one for an item that was not a variant before.
+                    if (string.IsNullOrWhiteSpace(item.VariantName))
+                        item.VariantName = variantName;
+                    item.VariantGroupId = groupId;
+                    item.ProductName = title;
+                    item.Name = VariantService.ComposeName(title, item.VariantName);
+                    item.ShopifyProductId = productId;
+                    item.ShopifyVariantId = variant.Id.ToString();
+                    await UpdateLinkedItemAsync(item, variant);
+                    continue;
+                }
+
+                var created = NewItemFrom(shopifyProduct, variant);
+                created.VariantGroupId = groupId;
+                created.ProductName = title;
+                created.VariantName = variantName;
+                created.Name = VariantService.ComposeName(title, variantName);
+                // Spaced out so the variants stay in Shopify's order when sorted by date.
+                created.CreatedDate = start.AddMilliseconds(++createdCount);
+
+                if (template != null)
+                {
+                    // Same starting point as adding a variant by hand: the details the
+                    // variants of one product normally share. Stock, code and price are its own.
+                    created.Category = template.Category;
+                    created.CostPerUnit = template.CostPerUnit;
+                    created.ExtraCostPerUnit = template.ExtraCostPerUnit;
+                    created.MinimumStockLevel = template.MinimumStockLevel;
+                    created.UnitOfMeasure = template.UnitOfMeasure;
+                    created.Supplier = template.Supplier;
+                    created.IsSellable = template.IsSellable;
+                    created.ImagePath = template.ImagePath;
+                }
+
+                await _inventoryService.CreateOrUpdateItemAsync(created);
+                allItems.Add(created);
+
+                if (recipe.Count > 0 && _bomService != null)
+                {
+                    await _bomService.SaveComponentsForItemAsync(created.Id, recipe.Select(c => new BomComponent
+                    {
+                        ComponentItemId = c.ComponentItemId,
+                        QuantityPerUnit = c.QuantityPerUnit
+                    }));
+                }
+            }
+        }
+
+        /// <summary>What sets a Shopify variant apart: its title ("Small", "Small / Red").</summary>
+        private static string VariantNameFor(ShopifyVariant variant, int index)
+        {
+            var name = variant.Title?.Trim();
+            if (string.IsNullOrEmpty(name) || string.Equals(name, DefaultVariantTitle, StringComparison.OrdinalIgnoreCase))
+                name = string.IsNullOrWhiteSpace(variant.Sku) ? $"Variant {index + 1}" : variant.Sku!.Trim();
+            return name;
+        }
+
+        private static InventoryItem NewItemFrom(ShopifyProduct product, ShopifyVariant variant) => new()
+        {
+            ShopifyProductId = product.Id.ToString(),
+            ShopifyVariantId = variant.Id.ToString(),
+            Category = product.ProductType ?? "Uncategorized",
+            SalePrice = variant.Price,
+            // A brand-new item has no local count yet, so Shopify's is the best starting point.
+            QuantityOnHand = variant.InventoryQuantity,
+            Sku = variant.Sku ?? "",
+            LastSyncedAt = DateTime.Now
+        };
+
+        private async Task UpdateLinkedItemAsync(InventoryItem item, ShopifyVariant variant)
+        {
+            item.LastModifiedDate = DateTime.Now;
+            item.SalePrice = variant.Price;
+            item.Sku = variant.Sku ?? item.Sku;
+            item.LastSyncedAt = DateTime.Now;
+
+            // Stock count is NOT copied down on a routine sync. Shopify never sees
+            // in-person sales, so its number is stale the moment you sell at a market —
+            // overwriting from it silently resurrected stock that had already been sold,
+            // and (combined with order import deducting again) made counts drift.
+            // Only a deliberate "use Shopify's counts" action adopts their figure.
+            if (_adoptStockLevels)
+            {
+                item.QuantityOnHand = variant.InventoryQuantity;
+                _stockLevelsAdopted++;
+            }
+
+            await _inventoryService.CreateOrUpdateItemAsync(item);
         }
 
         public async Task SyncOrdersAsync(DateTime? since = null)
@@ -405,9 +551,13 @@ namespace StockAndFlow.Services
                 if (lineItem == null || lineItem.VariantId is null or 0 || lineItem.Quantity <= 0)
                     continue;
 
+                // The exact variant first: the variants of one product share its product id,
+                // so matching on that alone would take stock from whichever came first.
                 var inventoryItem = allInventoryItems.FirstOrDefault(i =>
-                    i.ShopifyVariantId == lineItem.VariantId.ToString() ||
-                    (lineItem.ProductId != null && i.ShopifyProductId == lineItem.ProductId.ToString()));
+                        i.ShopifyVariantId == lineItem.VariantId.ToString())
+                    ?? (lineItem.ProductId != null
+                        ? allInventoryItems.FirstOrDefault(i => i.ShopifyProductId == lineItem.ProductId.ToString())
+                        : null);
 
                 if (inventoryItem != null)
                 {
@@ -612,6 +762,10 @@ namespace StockAndFlow.Services
     {
         [JsonPropertyName("id")]
         public long Id { get; set; }
+
+        /// <summary>"Small", "Small / Red"; "Default Title" when the product has no options.</summary>
+        [JsonPropertyName("title")]
+        public string? Title { get; set; }
 
         [JsonPropertyName("price")]
         public decimal Price { get; set; }

@@ -67,6 +67,24 @@ namespace StockAndFlow
                     DataContext = _serviceProvider.GetRequiredService<MainViewModel>()
                 };
                 mainWindow.Show();
+
+                // A restore swaps the whole database underneath the services, bypassing the
+                // save paths that normally announce changes: tell every screen to reload.
+                var provider = _serviceProvider;
+                var backup = provider.GetRequiredService<BackupService>();
+                backup.DataRestored += (_, _) =>
+                {
+                    provider.GetRequiredService<InventoryService>().NotifyDataReplaced();
+                    provider.GetRequiredService<SalesService>().NotifyDataReplaced();
+                    provider.GetRequiredService<ExpenseService>().NotifyDataReplaced();
+                    provider.GetRequiredService<InventoryAdjustmentService>().NotifyDataReplaced();
+                    provider.GetRequiredService<BusinessSettingsService>().NotifyDataReplaced();
+                    provider.GetRequiredService<MileageService>().NotifyDataReplaced();
+                    // A count in progress was measured against the stock that was just replaced.
+                    _ = provider.GetRequiredService<StockCountService>().NotifyDataReplacedAsync();
+                };
+
+                _ = RemindToBackUpAsync(mainWindow, backup);
             }
             catch (System.Exception ex)
             {
@@ -77,6 +95,47 @@ namespace StockAndFlow
 
                 LoggingService.Shutdown();
                 Shutdown();
+            }
+        }
+
+        /// <summary>
+        /// The data lives only on this computer, so a failed disk loses the business records
+        /// unless there is a backup. Nudges when the last one is stale: at most once a week,
+        /// and never for a nearly empty app.
+        /// </summary>
+        private async Task RemindToBackUpAsync(Window owner, BackupService backup)
+        {
+            try
+            {
+                // Let the first screen settle before asking anything.
+                await Task.Delay(2500);
+
+                var now = DateTime.Now;
+                if (!await backup.ShouldRemindAsync(now))
+                    return;
+                await backup.MarkRemindedAsync(now);
+
+                var last = await backup.GetLastBackupAtAsync();
+                var message = last.HasValue
+                    ? $"Your last backup was {BackupService.DescribeAge(last, now).ToLowerInvariant()}. Your records live only on this computer, and a backup keeps them safe if it is lost or broken."
+                    : "Your records live only on this computer. A backup keeps them safe if it is lost or broken, and it takes a few seconds.";
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (!owner.IsLoaded)
+                        return;
+                    if (MessageBox.Show(owner, message + "\n\nBack up now?", "Back up your data",
+                            MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes)
+                        return;
+
+                    var service = _serviceProvider!.GetRequiredService<ExportImportService>();
+                    new Views.Dialogs.ExportImportDialog(service) { Owner = owner }.ShowDialog();
+                });
+            }
+            catch (System.Exception ex)
+            {
+                // A reminder must never be the reason the app misbehaves.
+                Log.Warning(ex, "Backup reminder failed");
             }
         }
 
@@ -115,6 +174,12 @@ namespace StockAndFlow
             services.AddSingleton<CalculationService>();
             services.AddSingleton<ShopifyService>();
             services.AddSingleton<ExportImportService>();
+            services.AddSingleton<BackupService>();
+            services.AddSingleton<ReorderService>();
+            services.AddSingleton<TaxReportService>();
+            services.AddSingleton<MileageService>();
+            services.AddSingleton<StockCountService>();
+            services.AddSingleton<VariantService>();
             services.AddSingleton<BusinessSettingsService>();
             services.AddSingleton<InvoiceService>();
             services.AddSingleton<InventoryAdjustmentService>();
