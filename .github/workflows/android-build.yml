@@ -21,7 +21,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.4xx'
+
+      - name: Pin the .NET 10 SDK
+        # The runner image also carries the .NET 11 SDK, and without a global.json the newest
+        # SDK wins: the .NET 10 workloads then fail to install (seen 2026-12-08). Written here
+        # rather than committed so local machines keep using whatever 10.0 SDK they have.
+        run: |
+          echo '{"sdk":{"version":"10.0.400","rollForward":"latestPatch"}}' > global.json
+          dotnet --version
 
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android
