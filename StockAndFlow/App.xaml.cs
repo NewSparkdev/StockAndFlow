@@ -85,6 +85,9 @@ namespace StockAndFlow
                 };
 
                 _ = RemindToBackUpAsync(mainWindow, backup);
+
+                // Re-check a stored sync code in the background; offline keeps the last answer.
+                _ = provider.GetRequiredService<DesktopLicenseService>().RefreshAsync();
             }
             catch (System.Exception ex)
             {
@@ -146,6 +149,11 @@ namespace StockAndFlow
             services.AddSingleton<IDialogService, WpfDialogService>();
             services.AddSingleton<IFilePickerService, WpfFilePickerService>();
             services.AddSingleton<IEditorPresenter, WpfEditorPresenter>();
+
+            // Pro on desktop: a sync code from the phone app, checked with the licence service.
+            services.AddSingleton<ILicenseStore, WpfLicenseStore>();
+            services.AddSingleton(_ => new ProLicenseClient());
+            services.AddSingleton<DesktopLicenseService>();
 
             // Data Service - register based on storage mode
             if (settings.StorageMode == StorageMode.SQLite)

@@ -45,6 +45,7 @@ public sealed class EntitlementService
 	public const string ImportQuota = "imports";
 
 	private const string ProStorageKey = "pro_entitlement_active";
+	private const string SyncCodeStorageKey = "pro_sync_code";
 	private bool? _isProCache;
 
 	private readonly IServiceProvider _services;
@@ -137,6 +138,109 @@ public sealed class EntitlementService
 #endif
 	}
 
+	/// <summary>The sync code this device's Pro lives under, or null when it has none.</summary>
+	public async Task<string?> GetSyncCodeAsync()
+	{
+		try
+		{
+			return StockAndFlow.Services.SyncCode.Normalize(await SecureStorage.Default.GetAsync(SyncCodeStorageKey));
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Makes the sync code that carries this device's Pro purchase to a computer or another
+	/// phone. The purchase is moved under the code at RevenueCat, so the other device finds
+	/// it there. A device keeps one code for good: making a second would strand the purchase
+	/// under the first.
+	/// </summary>
+	public async Task<(string? Code, string? Error)> CreateSyncCodeAsync()
+	{
+		var existing = await GetSyncCodeAsync();
+		if (existing != null)
+			return (existing, null);
+
+#if ANDROID || IOS
+		try
+		{
+			var rc = GetRevenueCat();
+			if (!await RevenueCatHasProAsync())
+				return (null, "Pro isn't active on this device. Buy Pro or restore your purchase first.");
+
+			var code = StockAndFlow.Services.SyncCode.Generate();
+			await LoginAsAsync(rc, code);
+
+			var owns = await RevenueCatHasProAsync();
+			if (!owns)
+			{
+				// The purchase should have followed the code; ask the store to attach it.
+				await rc.RestoreTransactions();
+				owns = await RevenueCatHasProAsync();
+			}
+			if (!owns)
+			{
+				// Put things back as they were rather than leave Pro stranded.
+				await rc.Logout();
+				await rc.RestoreTransactions();
+				return (null, "The code could not be linked to your purchase. Nothing was changed. Please try again later.");
+			}
+
+			await SecureStorage.Default.SetAsync(SyncCodeStorageKey, code);
+			await SetProAsync(true);
+			return (code, null);
+		}
+		catch (Exception)
+		{
+			return (null, "The code could not be created. Check your connection and try again.");
+		}
+#else
+		await Task.CompletedTask;
+		return (null, "Sync codes are created in the phone app.");
+#endif
+	}
+
+	/// <summary>
+	/// Unlocks Pro on this device with a code made on the device that bought it. Returns
+	/// true when the code owns Pro.
+	/// </summary>
+	public async Task<(bool Success, string? Error)> UseSyncCodeAsync(string? typed)
+	{
+		var code = StockAndFlow.Services.SyncCode.Normalize(typed);
+		if (code == null)
+			return (false, "That doesn't look like a sync code. It is SF followed by three groups of four letters and digits.");
+
+#if ANDROID || IOS
+		try
+		{
+			// Signing in under someone else's code would leave this device's own purchase behind.
+			if (await RevenueCatHasProAsync())
+				return (false, "This device already has Pro. To use it elsewhere, create a sync code here instead.");
+
+			var rc = GetRevenueCat();
+			await LoginAsAsync(rc, code);
+			if (await RevenueCatHasProAsync())
+			{
+				await SecureStorage.Default.SetAsync(SyncCodeStorageKey, code);
+				await SetProAsync(true);
+				return (true, null);
+			}
+
+			await rc.Logout();
+			return (false, "There is no Pro purchase on that code. Check it against the device that shows it.");
+		}
+		catch (Exception)
+		{
+			return (false, "The code could not be checked. Check your connection and try again.");
+		}
+#else
+		await Task.CompletedTask;
+		return (false, "Sync codes are used in the phone app.");
+#endif
+	}
+
 	/// <summary>Store-localized display prices keyed by product id; empty on failure.</summary>
 	public async Task<IReadOnlyDictionary<string, string>> GetDisplayPricesAsync()
 	{
@@ -203,6 +307,18 @@ public sealed class EntitlementService
 		});
 
 #if ANDROID || IOS
+	/// <summary>
+	/// Signs in to RevenueCat under a sync code and makes sure it took. The wrapper reports a
+	/// failed sign-in as an empty result rather than an error, and carrying on as the old
+	/// customer would make a failed link look like a working one.
+	/// </summary>
+	private static async Task LoginAsAsync(IRevenueCatBilling rc, string code)
+	{
+		await rc.Login(code);
+		if (!string.Equals(rc.GetAppUserId(), code, StringComparison.Ordinal))
+			throw new InvalidOperationException("RevenueCat did not sign in under the sync code.");
+	}
+
 	private IRevenueCatBilling GetRevenueCat()
 	{
 		var rc = (IRevenueCatBilling)_services.GetService(typeof(IRevenueCatBilling))!;
