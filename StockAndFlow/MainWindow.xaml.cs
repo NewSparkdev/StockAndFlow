@@ -83,8 +83,18 @@ public partial class MainWindow : Window
     private void OnMileageClick(object sender, RoutedEventArgs e) =>
         new Views.Dialogs.MileageDialog(App.Services) { Owner = this }.ShowDialog();
 
-    private void OnTaxReportClick(object sender, RoutedEventArgs e) =>
+    private void OnTaxReportClick(object sender, RoutedEventArgs e)
+    {
+        // Part of advanced reports, as on the phone. The raw data stays free through export.
+        if (!Platform.DesktopEntitlements.IsPro)
+        {
+            MessageBox.Show(this, Platform.DesktopEntitlements.TaxSummaryReason, "Pro feature",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         new Views.Dialogs.TaxReportDialog(App.Services) { Owner = this }.ShowDialog();
+    }
 
     private void OnShopifySettingsClick(object sender, RoutedEventArgs e)
     {

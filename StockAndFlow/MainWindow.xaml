@@ -762,7 +762,7 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <Button Content="🧾 Tax-year summary" Click="OnTaxReportClick"
                                             Padding="15,8" Margin="0,0,10,0" Background="#512BD4" Foreground="White" BorderThickness="0" Cursor="Hand"
-                                            ToolTip="A year laid out the way a tax return asks for it, with a PDF and a spreadsheet for your accountant."/>
+                                            ToolTip="Pro. A year laid out the way a tax return asks for it, with a PDF and a spreadsheet for your accountant."/>
                                     <Button Content="💾 Backup / Export" Command="{Binding ReportsViewModel.ExportImportCommand}"
                                             Padding="15,8" Margin="0,0,10,0" Background="#9B59B6" Foreground="White" BorderThickness="0" Cursor="Hand"
                                             ToolTip="Back up everything, restore a backup, or export and import spreadsheets."/>
