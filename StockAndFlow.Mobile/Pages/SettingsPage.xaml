@@ -76,6 +76,24 @@
                 </Border.GestureRecognizers>
             </Border>
 
+            <Border x:Name="SyncCodeRow" Style="{StaticResource SettingsRow}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Border Grid.Column="0" Style="{StaticResource IconChip}">
+                        <Label Text="⇄" FontSize="20" TextColor="White"
+                               HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                        <Label Text="Use Pro on another device" Style="{StaticResource RowTitle}" />
+                        <Label Text="One purchase covers your phone, tablet and computer, with a sync code"
+                               Style="{StaticResource RowSubtitle}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2" Style="{StaticResource Chevron}" />
+                </Grid>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnSyncCodeTapped" />
+                </Border.GestureRecognizers>
+            </Border>
+
             <!-- BUSINESS -->
             <Label Text="BUSINESS" Style="{StaticResource SectionHeader}" />
 

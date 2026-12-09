@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += (_, _) => WatchLicense();
     }
 
     private async void OnPrintLabelsClick(object sender, RoutedEventArgs e)
@@ -86,14 +87,24 @@ public partial class MainWindow : Window
     private void OnTaxReportClick(object sender, RoutedEventArgs e)
     {
         // Part of advanced reports, as on the phone. The raw data stays free through export.
-        if (!Platform.DesktopEntitlements.IsPro)
-        {
-            MessageBox.Show(this, Platform.DesktopEntitlements.TaxSummaryReason, "Pro feature",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+        if (!Platform.DesktopEntitlements.IsPro
+            && !Views.Dialogs.UnlockProDialog.Open(this, Platform.DesktopEntitlements.TaxSummaryReason))
             return;
-        }
 
         new Views.Dialogs.TaxReportDialog(App.Services) { Owner = this }.ShowDialog();
+    }
+
+    private void OnProClick(object sender, RoutedEventArgs e) =>
+        Views.Dialogs.UnlockProDialog.Open(this);
+
+    /// <summary>Keeps the header button in step with the licence, including a background re-check.</summary>
+    private void WatchLicense()
+    {
+        var license = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+            .GetRequiredService<StockAndFlow.Services.DesktopLicenseService>(App.Services);
+        void Update() => ProButton.Content = Platform.DesktopEntitlements.IsPro ? "Pro ✓" : "Unlock Pro";
+        license.Changed += (_, _) => Dispatcher.BeginInvoke(Update);
+        Update();
     }
 
     private void OnShopifySettingsClick(object sender, RoutedEventArgs e)

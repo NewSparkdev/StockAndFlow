@@ -22,6 +22,7 @@ public partial class SettingsPage : ContentPage
 		{
 			ProHeader.IsVisible = false;
 			ProRow.IsVisible = false;
+			SyncCodeRow.IsVisible = false;
 			return;
 		}
 
@@ -37,6 +38,12 @@ public partial class SettingsPage : ContentPage
 	{
 		// The paywall doubles as the plan-status / restore-purchases screen for Pro users.
 		await Navigation.PushModalAsync(new NavigationPage(new PaywallPage()));
+	}
+
+	private async void OnSyncCodeTapped(object? sender, TappedEventArgs e)
+	{
+		await Navigation.PushModalAsync(new NavigationPage(
+			new SyncCodePage(IPlatformApplication.Current!.Services)));
 	}
 
 	private async void OnBusinessSettingsTapped(object? sender, TappedEventArgs e)

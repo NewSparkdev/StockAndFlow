@@ -1053,6 +1053,36 @@ Closing the open items of §4.29–4.33 before the release that ships them.
   path were not run on desktop; the Shopify variant import was not run against a live
   store; Reports still do not roll sales up by product.
 
+### 4.35 Sync code: one Pro purchase on phone, tablet and PC (2026-12-09, branch `feature/sync-code-unlock`)
+The licensing model settled in MONETIZATION_PLAN ("One licence, three platforms"), built.
+- **Desktop gate first** (PR #7): the tax-year summary is Pro on desktop as on the phone.
+  `DesktopEntitlements.IsPro` is the one place the desktop asks.
+- **Phone** (Settings -> *Use Pro on another device*, `SyncCodePage`): a device with Pro
+  creates a code such as `SF-K7Q2-M9X4-PDW3` (60 random bits) and signs in to RevenueCat
+  under it, which moves the purchase onto that customer id. A device without Pro types a
+  code and signs in under it. `EntitlementService.CreateSyncCodeAsync` / `UseSyncCodeAsync`.
+  Guards: one code per device for good; a device that already has Pro cannot enter
+  someone else's code (its own purchase would be left behind); a sign-in that did not
+  take is detected by comparing `GetAppUserId()` with the code, because the wrapper
+  returns an empty result rather than throwing; a code with no Pro is signed out again.
+- **Desktop** (header button *Unlock Pro*, `UnlockProDialog`): the code is checked with
+  `GET api.revenuecat.com/v1/subscribers/{code}` using the public SDK key (verified live:
+  works, and returns 201 with an empty customer for an unknown id). `ProLicenseClient`
+  reads lifetime, running subscriptions (store grace period honoured, refunds excluded,
+  the server's clock used) and hand-granted entitlements. `DesktopLicenseService` keeps
+  the answer in `Data/license.dat` (DPAPI, this Windows user), re-checks at each start,
+  keeps Pro for 30 days without a connection, and drops it only on a definite "no".
+- **Verified**: 37 new `SyncLicenseTests` (393 pass, load tests excluded). Desktop run
+  against the live service: not-a-code and unowned-code refusals, a remembered licence
+  holding with the service unreachable, the same licence withdrawn once the service
+  answered, remove. Android emulator: the enter-code screen, a live sign-in under an
+  unowned code refused and signed out again.
+- **Not done / not verified**: nothing was run with a real purchase, so creating a code
+  on a device that owns Pro and unlocking a second device with it are untested end to
+  end; iOS not built; the RevenueCat project must use the default "transfer" restore
+  behaviour. After a reinstall plus Restore Purchases the purchase moves to a new
+  customer id, so the old code stops working and a new one has to be created.
+
 ---
 
 ## 5. Bugs found & fixed during emulator testing
