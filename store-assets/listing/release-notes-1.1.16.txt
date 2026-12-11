@@ -1,0 +1,61 @@
+Stock & Flow 1.1.16 release notes
+
+Before pasting:
+- Paste only the text under each heading.
+- The sync code has not been tested with a real purchase. If that test fails,
+  leave out the last Play bullet and the PRO ON YOUR OTHER DEVICES paragraph.
+- Do not name other platforms (Android, Windows) in the App Store text.
+- Google Play limit is 500 characters. The text below is 491.
+
+
+==================================================
+GOOGLE PLAY - "What's new"
+==================================================
+
+Big update: know what you really make.
+
+• True profit: add discounts, fees and shipping to a sale
+• Tax-year summary as PDF or spreadsheet (Pro)
+• Mileage log with the US standard rate
+• Reorder list by supplier, plus a morning restock reminder
+• Stock count: check shelves against the app
+• Variants: sizes, colors and scents under one product
+• Pricing help for Etsy, eBay, Shopify and card readers
+• Full backup and restore in one file
+• Pro: use it on your other devices with a sync code
+
+
+==================================================
+APP STORE - "What's New in This Version"
+==================================================
+
+Our biggest update yet. New tools to help you see what your business really makes.
+
+TRUE PROFIT PER SALE
+Record discounts, marketplace fees and shipping on any sale, and say where it sold and how you were paid. Profit now shows what you actually keep. Fees can be added later, once an order settles.
+
+TAX-YEAR SUMMARY (Pro)
+Your year laid out the way a tax return asks for it: income, cost of sales, expenses, sales tax collected and a quarter-by-quarter view. Save it as a PDF or a spreadsheet for your accountant.
+
+MILEAGE LOG
+Log business trips and see the deduction at the US standard mileage rate. The total flows into your tax-year summary.
+
+REORDER LIST AND RESTOCK REMINDER
+See what is running low, grouped by supplier, with suggested amounts and costs. An optional morning reminder tells you when something needs restocking.
+
+STOCK COUNT
+Count your shelves against the app, by typing or scanning. Nothing changes until you review the differences and apply them.
+
+VARIANTS
+Sell one product in several sizes, colors or scents. Each variant keeps its own stock, code and price. Shopify products with variants now sync as a group.
+
+PRICING HELP
+See what a sale leaves you after Etsy, eBay, Shopify, PayPal or card reader fees, and get a suggested price for the margin you want.
+
+BACKUP AND RESTORE
+Save everything to a single file, including photos, and restore it on any of your devices.
+
+PRO ON YOUR OTHER DEVICES
+Bought Pro once? Go to Settings, then "Use Pro on another device" to get a sync code. Enter it on your other devices within 15 minutes to unlock Pro there too, at no extra cost.
+
+The tax-year summary is a summary of your records, not tax advice.
