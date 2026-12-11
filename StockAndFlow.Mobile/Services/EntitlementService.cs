@@ -138,7 +138,20 @@ public sealed class EntitlementService
 #endif
 	}
 
-	/// <summary>The sync code this device's Pro lives under, or null when it has none.</summary>
+	/// <summary>
+	/// A code to type on another device, good for <see cref="StockAndFlow.Services.PairingCode.Lifetime"/>
+	/// from now, or null when this device has no licence to share yet. Each call gives a new one.
+	/// </summary>
+	public async Task<string?> GetPairingCodeAsync()
+	{
+		var licence = await GetSyncCodeAsync();
+		return licence == null ? null : StockAndFlow.Services.PairingCode.Create(licence, DateTime.UtcNow);
+	}
+
+	/// <summary>
+	/// The licence id this device's Pro lives under, or null when it has none. It never runs
+	/// out, so it is not shown to anyone: see <see cref="GetPairingCodeAsync"/>.
+	/// </summary>
 	public async Task<string?> GetSyncCodeAsync()
 	{
 		try
@@ -152,10 +165,10 @@ public sealed class EntitlementService
 	}
 
 	/// <summary>
-	/// Makes the sync code that carries this device's Pro purchase to a computer or another
-	/// phone. The purchase is moved under the code at RevenueCat, so the other device finds
-	/// it there. A device keeps one code for good: making a second would strand the purchase
-	/// under the first.
+	/// Makes the licence id that carries this device's Pro purchase to a computer or another
+	/// phone. The purchase is moved under the id at RevenueCat, so the other device finds
+	/// it there. A device keeps one id for good: making a second would strand the purchase
+	/// under the first. The codes people type are made from it by <see cref="GetPairingCodeAsync"/>.
 	/// </summary>
 	public async Task<(string? Code, string? Error)> CreateSyncCodeAsync()
 	{
@@ -208,9 +221,17 @@ public sealed class EntitlementService
 	/// </summary>
 	public async Task<(bool Success, string? Error)> UseSyncCodeAsync(string? typed)
 	{
-		var code = StockAndFlow.Services.SyncCode.Normalize(typed);
-		if (code == null)
-			return (false, "That doesn't look like a sync code. It is SF followed by three groups of four letters and digits.");
+		var read = StockAndFlow.Services.PairingCode.Read(typed, DateTime.UtcNow);
+		switch (read.Status)
+		{
+			case StockAndFlow.Services.PairingStatus.NotACode:
+				return (false, "That doesn't look like a sync code. It is SF followed by four groups of four letters and digits.");
+			case StockAndFlow.Services.PairingStatus.OldCode:
+				return (false, "That is an older kind of code that is no longer accepted. Update Stock & Flow on the device with Pro, then open Use Pro on another device there for a new one.");
+			case StockAndFlow.Services.PairingStatus.Expired:
+				return (false, $"That code has run out or has a typing mistake. A code works for {StockAndFlow.Services.PairingCode.Lifetime.TotalMinutes:0} minutes: check it against the other device, or open Use Pro on another device there again for a fresh one.");
+		}
+		var code = read.LicenceId!;
 
 #if ANDROID || IOS
 		try

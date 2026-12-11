@@ -1083,6 +1083,39 @@ The licensing model settled in MONETIZATION_PLAN ("One licence, three platforms"
   behaviour. After a reinstall plus Restore Purchases the purchase moves to a new
   customer id, so the old code stops working and a new one has to be created.
 
+### 4.36 Sync codes that run out after 15 minutes (2026-12-10, branch `feature/expiring-sync-codes`)
+In 1.1.15 the code a phone showed was the RevenueCat customer id itself: it never ran out,
+so one copy passed on or posted unlocked Pro for anyone, for good. For 1.1.16 the id is
+kept but no longer shown.
+- **`PairingCode`** (Core, `SyncLicense.cs`): what people read and type is now
+  `SF-XXXX-XXXX-XXXX-XXXX`, the 60-bit licence id plus a 20-bit time stamp (five-minute
+  steps), scrambled together with a four-round keyed shuffle (HMAC-SHA256) so that each
+  code looks unrelated to the last and none shows the id. `Read` refuses a code more than
+  15 minutes old (up to 25 with clock allowance; a reader's clock may be 10 minutes slow).
+  A wrong letter scrambles the time too, so a typing mistake reads as "run out".
+- **Devices keep the licence id**, not the code: one unlocked in time stays unlocked, and
+  the desktop's 30-day offline rule is unchanged. The desktop no longer displays the id.
+- **Phone**: `EntitlementService.GetPairingCodeAsync` makes a fresh code each time the
+  page opens; `SyncCodePage` shows when it stops working and swaps in a new one then.
+- **Desktop**: `UnlockProDialog` explains run-out and old codes. A stored licence whose
+  subscription ended is re-checked with *Check again* (`RefreshAsync`), since the code
+  that unlocked it can no longer be typed again.
+- **1.1.15 codes are refused** (`PairingStatus.OldCode`) with "update the phone app":
+  accepting them would leave a kind of code that never runs out. Devices already
+  unlocked by one are unaffected. A 1.1.15 app cannot read the new codes either, so both
+  devices need 1.1.16.
+- **What this is not**: the key ships inside the apps, so it stops codes being passed
+  around, not someone who takes the app apart; and it does not limit how many devices
+  one owner unlocks. Both need a server of our own. The key must be identical on every
+  platform and must never change (`Create_IsTheSameOnEveryDevice` pins it).
+- **Verified**: 36 new tests (`PairingCodeTests`, plus run-out cases in
+  `SyncLicenseTests`). Desktop against the live service: not-a-code, old code, 40-minute
+  -old code, one wrong letter, and a fresh code with no Pro behind it each refused with
+  the right message; a stored licence shown without its id; *Check again*. Android
+  emulator: old, run-out and fresh-but-unowned codes refused on the enter screen.
+- **Not verified**: the phone screen that shows a code (it needs Pro on the device), a
+  successful unlock with a real purchase, and anything on iOS.
+
 ---
 
 ## 5. Bugs found & fixed during emulator testing

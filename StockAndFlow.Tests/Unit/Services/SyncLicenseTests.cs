@@ -166,6 +166,9 @@ public class SyncLicenseTests
     private DesktopLicenseService NewService() =>
         new(new ProLicenseClient(new HttpClient(_handler)), _store, () => _now);
 
+    /// <summary>The code a phone would be showing right now for a licence.</summary>
+    private string Pairing(string licenceId = Code) => PairingCode.Create(licenceId, _now);
+
     private static readonly string Lifetime = Customer(
         oneTime: "{\"stockandflow.pro.lifetime\":[{\"id\":\"a\",\"store\":\"app_store\"}]}");
 
@@ -177,7 +180,7 @@ public class SyncLicenseTests
         var raised = 0;
         service.Changed += (_, _) => raised++;
 
-        var result = await service.ActivateAsync("sf k7q2 m9x4 pdw3");
+        var result = await service.ActivateAsync(Pairing().ToLowerInvariant().Replace('-', ' '));
 
         result.Should().Be(ActivationResult.Unlocked);
         service.IsPro.Should().BeTrue();
@@ -207,12 +210,68 @@ public class SyncLicenseTests
     }
 
     [Fact]
+    public async Task Activate_WithACodeThatHasRunOut_NeverCallsTheService()
+    {
+        _handler.Body = Lifetime;
+        var service = NewService();
+        var code = Pairing();
+
+        _now = _now.AddMinutes(30);
+
+        (await service.ActivateAsync(code)).Should().Be(ActivationResult.Expired);
+        _handler.Requests.Should().BeEmpty();
+        service.IsPro.Should().BeFalse();
+        service.Code.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Activate_WithTheOldKindOfCode_IsRefusedWithoutCallingTheService()
+    {
+        _handler.Body = Lifetime;
+        var service = NewService();
+
+        (await service.ActivateAsync(Code)).Should().Be(ActivationResult.OldCode);
+
+        _handler.Requests.Should().BeEmpty();
+        service.IsPro.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AComputerUnlockedInTime_StaysUnlockedLongAfterTheCodeHasRunOut()
+    {
+        _handler.Body = Lifetime;
+        var service = NewService();
+        var code = Pairing();
+        await service.ActivateAsync(code);
+
+        _now = _now.AddDays(20);
+        (await service.RefreshAsync()).Should().Be(LicenseAnswer.Entitled);
+
+        service.IsPro.Should().BeTrue();
+        NewService().IsPro.Should().BeTrue();
+
+        // The same code typed again now is refused, and does not disturb what is there.
+        (await service.ActivateAsync(code)).Should().Be(ActivationResult.Expired);
+        service.IsPro.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Refresh_WithNoLicenceStored_AsksNothing()
+    {
+        var service = NewService();
+
+        (await service.RefreshAsync()).Should().BeNull();
+
+        _handler.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Activate_WithACodeThatHasNoPro_KeepsNothing()
     {
         _handler.Status = HttpStatusCode.Created; // RevenueCat's answer for an id it has never seen
         var service = NewService();
 
-        (await service.ActivateAsync(Code)).Should().Be(ActivationResult.NoProOnThisCode);
+        (await service.ActivateAsync(Pairing())).Should().Be(ActivationResult.NoProOnThisCode);
 
         service.IsPro.Should().BeFalse();
         service.Code.Should().BeNull();
@@ -230,7 +289,7 @@ public class SyncLicenseTests
         _handler.Status = status;
         var service = NewService();
 
-        (await service.ActivateAsync(Code)).Should().Be(ActivationResult.CouldNotCheck);
+        (await service.ActivateAsync(Pairing())).Should().Be(ActivationResult.CouldNotCheck);
         service.IsPro.Should().BeFalse();
     }
 
@@ -239,10 +298,10 @@ public class SyncLicenseTests
     {
         _handler.Body = Lifetime;
         var service = NewService();
-        await service.ActivateAsync(Code);
+        await service.ActivateAsync(Pairing());
 
         _handler.Body = Customer();
-        (await service.ActivateAsync("SF-AAAA-BBBB-CCCC")).Should().Be(ActivationResult.NoProOnThisCode);
+        (await service.ActivateAsync(Pairing("SF-AAAA-BBBB-CCCC"))).Should().Be(ActivationResult.NoProOnThisCode);
 
         service.IsPro.Should().BeTrue();
         service.Code.Should().Be(Code);
@@ -253,7 +312,7 @@ public class SyncLicenseTests
     {
         _handler.Body = Lifetime;
         var service = NewService();
-        await service.ActivateAsync(Code);
+        await service.ActivateAsync(Pairing());
 
         _handler.Offline = true;
         _now = _now.AddDays(29);
@@ -276,7 +335,7 @@ public class SyncLicenseTests
     {
         _handler.Body = Customer(Subscription("stockandflow.pro.monthly", "2026-12-20T00:00:00Z"));
         var service = NewService();
-        await service.ActivateAsync(Code);
+        await service.ActivateAsync(Pairing());
         service.IsPro.Should().BeTrue();
 
         _handler.Body = Customer(Subscription("stockandflow.pro.monthly", "2026-12-01T00:00:00Z"));
@@ -300,7 +359,7 @@ public class SyncLicenseTests
     {
         _handler.Body = Lifetime;
         var service = NewService();
-        await service.ActivateAsync(Code);
+        await service.ActivateAsync(Pairing());
 
         _now = _now.AddDays(-10);
 
@@ -312,7 +371,7 @@ public class SyncLicenseTests
     {
         _handler.Body = Lifetime;
         var service = NewService();
-        await service.ActivateAsync(Code);
+        await service.ActivateAsync(Pairing());
 
         service.Remove();
 

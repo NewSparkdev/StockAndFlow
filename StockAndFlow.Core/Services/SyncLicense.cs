@@ -12,9 +12,11 @@ using System.Threading.Tasks;
 namespace StockAndFlow.Services
 {
     /// <summary>
-    /// The code that carries a Pro purchase from the phone it was bought on to another
+    /// The licence id that carries a Pro purchase from the phone it was bought on to another
     /// device. It is the purchase's customer id at RevenueCat, so anyone who knows it can use
     /// the licence: it has to be long and random, never derived from anything about the user.
+    /// Devices keep it but never show it; what a person reads and types is a
+    /// <see cref="PairingCode"/>, which stops working after a few minutes.
     /// </summary>
     public static class SyncCode
     {
@@ -44,18 +46,10 @@ namespace StockAndFlow.Services
         /// </summary>
         public static string? Normalize(string? typed)
         {
-            if (string.IsNullOrWhiteSpace(typed))
+            var body = Letters(typed);
+            if (body == null)
                 return null;
 
-            var letters = new StringBuilder();
-            foreach (var c in typed.Trim().ToUpperInvariant())
-            {
-                if (c == '-' || c == ' ' || c == '–' || c == '—')
-                    continue;
-                letters.Append(c);
-            }
-
-            var body = letters.ToString();
             const int length = Groups * GroupLength;
             if (body.Length == length + Prefix.Length && body.StartsWith(Prefix, StringComparison.Ordinal))
                 body = body.Substring(Prefix.Length);
@@ -72,6 +66,188 @@ namespace StockAndFlow.Services
             for (var group = 0; group < Groups; group++)
                 code.Append('-').Append(body, group * GroupLength, GroupLength);
             return code.ToString();
+        }
+
+        /// <summary>What was typed, in capitals and without spaces or dashes; null when empty.</summary>
+        internal static string? Letters(string? typed)
+        {
+            if (string.IsNullOrWhiteSpace(typed))
+                return null;
+
+            var letters = new StringBuilder();
+            foreach (var c in typed.Trim().ToUpperInvariant())
+            {
+                if (c == '-' || c == ' ' || c == '–' || c == '—')
+                    continue;
+                letters.Append(c);
+            }
+            return letters.Length == 0 ? null : letters.ToString();
+        }
+    }
+
+    public enum PairingStatus
+    {
+        /// <summary>A code made in the last few minutes.</summary>
+        Valid,
+
+        /// <summary>Not the shape of a code at all.</summary>
+        NotACode,
+
+        /// <summary>The three-group code that version 1.1.15 showed, which never ran out.</summary>
+        OldCode,
+
+        /// <summary>The right shape, but too old, or mistyped (a wrong letter reads as a wrong time).</summary>
+        Expired
+    }
+
+    public sealed class PairingRead
+    {
+        internal PairingRead(PairingStatus status, string? licenceId = null)
+        {
+            Status = status;
+            LicenceId = licenceId;
+        }
+
+        public PairingStatus Status { get; }
+
+        /// <summary>The licence the code stands for; set only when <see cref="Status"/> is Valid.</summary>
+        public string? LicenceId { get; }
+    }
+
+    /// <summary>
+    /// The code a device with Pro shows so that another device can be unlocked:
+    /// <c>SF-XXXX-XXXX-XXXX-XXXX</c>. It holds the licence id and the time it was made,
+    /// scrambled together, so every code looks different and none shows the licence id. Apps
+    /// refuse one older than <see cref="Lifetime"/>; a device that was unlocked in time keeps
+    /// the licence id and stays unlocked.
+    /// <para>
+    /// The scrambling key ships inside the apps, so this stops a code being passed around or
+    /// posted, not someone who takes the app apart. That would need a server.
+    /// </para>
+    /// </summary>
+    public static class PairingCode
+    {
+        /// <summary>How long a code can be typed in after it was shown.</summary>
+        public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
+
+        private const int Groups = 4;
+        private const int GroupLength = 4;
+        private const int Length = Groups * GroupLength;
+        private const int IdLength = 12;
+        private const int HalfLength = Length / 2;
+        private const int Rounds = 4;
+
+        // Time is counted in five-minute steps and wraps after about ten years.
+        private static readonly TimeSpan Step = TimeSpan.FromMinutes(5);
+        private const int StampSpan = 1 << 20;
+        private static readonly DateTime Epoch = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        // Steps a code stays good for: the lifetime, the step it was made in, and one for a
+        // clock that runs fast. A reader whose clock is up to ten minutes slow is let in too.
+        private const int MaxAgeSteps = 4;
+        private const int MaxEarlySteps = 2;
+
+        // Changing this makes every device show and accept different codes: all platforms
+        // must ship the same value.
+        private static readonly byte[] Key =
+            Convert.FromHexString("5E7B58DF329647C5BD024E2A3081E5F006E85DD3E9DDB4437A9390A767F468E3");
+
+        /// <summary>A code for this licence that works for <see cref="Lifetime"/> from now.</summary>
+        public static string Create(string licenceId, DateTime utcNow)
+        {
+            var id = SyncCode.Normalize(licenceId)
+                     ?? throw new ArgumentException("Not a licence id.", nameof(licenceId));
+
+            var plain = id.Substring(SyncCode.Prefix.Length).Replace("-", string.Empty) + ToLetters((ulong)StampOf(utcNow), Length - IdLength);
+            var left = ToBits(plain, 0, HalfLength);
+            var right = ToBits(plain, HalfLength, HalfLength);
+            for (var round = 0; round < Rounds; round++)
+                (left, right) = (right, left ^ Mix(round, right));
+
+            var body = ToLetters(left, HalfLength) + ToLetters(right, HalfLength);
+            var code = new StringBuilder(SyncCode.Prefix);
+            for (var group = 0; group < Groups; group++)
+                code.Append('-').Append(body, group * GroupLength, GroupLength);
+            return code.ToString();
+        }
+
+        /// <summary>Reads a typed code (any case, with or without dashes, spaces or the SF).</summary>
+        public static PairingRead Read(string? typed, DateTime utcNow)
+        {
+            var body = SyncCode.Letters(typed);
+            if (body == null)
+                return new PairingRead(PairingStatus.NotACode);
+
+            var prefix = SyncCode.Prefix;
+            if ((body.Length == Length + prefix.Length || body.Length == IdLength + prefix.Length)
+                && body.StartsWith(prefix, StringComparison.Ordinal))
+                body = body.Substring(prefix.Length);
+
+            foreach (var c in body)
+            {
+                if (SyncCode.Alphabet.IndexOf(c) < 0)
+                    return new PairingRead(PairingStatus.NotACode);
+            }
+
+            if (body.Length == IdLength)
+                return new PairingRead(PairingStatus.OldCode);
+            if (body.Length != Length)
+                return new PairingRead(PairingStatus.NotACode);
+
+            var left = ToBits(body, 0, HalfLength);
+            var right = ToBits(body, HalfLength, HalfLength);
+            for (var round = Rounds - 1; round >= 0; round--)
+                (left, right) = (right ^ Mix(round, left), left);
+
+            var plain = ToLetters(left, HalfLength) + ToLetters(right, HalfLength);
+            var stamp = (int)ToBits(plain, IdLength, Length - IdLength);
+            var age = (StampOf(utcNow) - stamp + StampSpan) % StampSpan;
+            if (age > MaxAgeSteps && age < StampSpan - MaxEarlySteps)
+                return new PairingRead(PairingStatus.Expired);
+
+            return new PairingRead(PairingStatus.Valid, SyncCode.Normalize(plain.Substring(0, IdLength)));
+        }
+
+        private static int StampOf(DateTime utcNow)
+        {
+            var steps = (utcNow.ToUniversalTime() - Epoch).Ticks / Step.Ticks;
+            return (int)(((steps % StampSpan) + StampSpan) % StampSpan);
+        }
+
+        private static ulong ToBits(string letters, int start, int count)
+        {
+            ulong bits = 0;
+            for (var i = 0; i < count; i++)
+                bits = (bits << 5) | (uint)SyncCode.Alphabet.IndexOf(letters[start + i]);
+            return bits;
+        }
+
+        private static string ToLetters(ulong bits, int count)
+        {
+            var letters = new char[count];
+            for (var i = count - 1; i >= 0; i--)
+            {
+                letters[i] = SyncCode.Alphabet[(int)(bits & 31)];
+                bits >>= 5;
+            }
+            return new string(letters);
+        }
+
+        // One round of the scramble: 40 bits in, 40 bits out, different for each round.
+        private static ulong Mix(int round, ulong half)
+        {
+            Span<byte> input = stackalloc byte[6];
+            input[0] = (byte)round;
+            for (var i = 0; i < 5; i++)
+                input[1 + i] = (byte)(half >> (32 - 8 * i));
+
+            Span<byte> hash = stackalloc byte[32];
+            HMACSHA256.HashData(Key, input, hash);
+
+            ulong mixed = 0;
+            for (var i = 0; i < 5; i++)
+                mixed = (mixed << 8) | hash[i];
+            return mixed;
         }
     }
 
@@ -236,12 +412,19 @@ namespace StockAndFlow.Services
     {
         Unlocked,
         NotACode,
+
+        /// <summary>A code from version 1.1.15 of the phone app; the phone needs updating.</summary>
+        OldCode,
+
+        /// <summary>Too old, or mistyped. The phone shows a fresh one.</summary>
+        Expired,
         NoProOnThisCode,
         CouldNotCheck
     }
 
     /// <summary>
     /// Pro on the desktop: a sync code from the phone, checked with RevenueCat and remembered.
+    /// The code only has to be fresh when it is typed; what is kept is the licence behind it.
     /// The remembered answer keeps Pro working offline; it is checked again when the app
     /// starts, and only a definite "no" from the licence service takes Pro away. If the
     /// service cannot be reached for longer than <see cref="GracePeriod"/>, Pro pauses until
@@ -267,7 +450,7 @@ namespace StockAndFlow.Services
         /// <summary>Raised after Pro is gained, lost or the code is removed.</summary>
         public event EventHandler? Changed;
 
-        /// <summary>The code entered on this computer, if any.</summary>
+        /// <summary>The licence id this computer was unlocked with, if any. Not for showing.</summary>
         public string? Code => _state.Code;
 
         public string? Plan => _state.Plan;
@@ -293,10 +476,18 @@ namespace StockAndFlow.Services
         /// <summary>Checks a typed code and, when it owns Pro, keeps it.</summary>
         public async Task<ActivationResult> ActivateAsync(string? typed, CancellationToken cancellation = default)
         {
-            var code = SyncCode.Normalize(typed);
-            if (code == null)
-                return ActivationResult.NotACode;
+            var read = PairingCode.Read(typed, _utcNow());
+            switch (read.Status)
+            {
+                case PairingStatus.NotACode:
+                    return ActivationResult.NotACode;
+                case PairingStatus.OldCode:
+                    return ActivationResult.OldCode;
+                case PairingStatus.Expired:
+                    return ActivationResult.Expired;
+            }
 
+            var code = read.LicenceId!;
             var check = await _client.CheckAsync(code, cancellation).ConfigureAwait(false);
             switch (check.Answer)
             {
@@ -310,18 +501,22 @@ namespace StockAndFlow.Services
             }
         }
 
-        /// <summary>Re-checks the stored code. Safe to fire and forget at startup.</summary>
-        public async Task RefreshAsync(CancellationToken cancellation = default)
+        /// <summary>
+        /// Re-checks the stored licence. Safe to fire and forget at startup. Returns what the
+        /// licence service said, or null when there is no licence here to check.
+        /// </summary>
+        public async Task<LicenseAnswer?> RefreshAsync(CancellationToken cancellation = default)
         {
             var code = _state.Code;
             if (code == null)
-                return;
+                return null;
 
             var check = await _client.CheckAsync(code, cancellation).ConfigureAwait(false);
             if (check.Answer == LicenseAnswer.Unreachable || _state.Code != code)
-                return; // Keep what we knew.
+                return check.Answer; // Keep what we knew.
 
             Apply(code, check);
+            return check.Answer;
         }
 
         /// <summary>Forgets the code on this computer. The purchase itself is untouched.</summary>

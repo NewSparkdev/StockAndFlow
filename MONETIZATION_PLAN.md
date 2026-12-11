@@ -91,6 +91,9 @@ our own, no accounts**:
 2. On the other device (either platform): "Already purchased?" → enter code →
    entitlement present → Pro unlocks.
 
+Since 1.1.16 the code that is shown and typed is not that id but a 15-minute code made
+from it (`PairingCode`), so a code that is passed on stops working; see CHAT_LOG §4.36.
+
 Marketed as: *"No account — just a sync code, like a gift card."* Both stores permit
 honoring purchases made on the other platform as long as native IAP is also offered.
 

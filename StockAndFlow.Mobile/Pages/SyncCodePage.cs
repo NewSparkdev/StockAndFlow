@@ -5,14 +5,17 @@ namespace StockAndFlow.Mobile.Pages;
 
 /// <summary>
 /// One Pro purchase on every device: the device that bought Pro shows a sync code here, and
-/// a computer or another phone unlocks Pro by typing it. No account is involved; the code
-/// is the licence, so the page says to keep it private.
+/// a computer or another phone unlocks Pro by typing it. No account is involved. A code
+/// works for a few minutes only, and the page swaps in a fresh one when it runs out.
 /// </summary>
 public class SyncCodePage : ContentPage
 {
 	private readonly EntitlementService _entitlements;
 	private readonly VerticalStackLayout _body = new() { Spacing = 14 };
 	private readonly ActivityIndicator _busy = new() { IsRunning = false, IsVisible = false };
+
+	// Counts up whenever the page is redrawn or left, so a waiting refresh knows it is stale.
+	private int _shown;
 
 	public SyncCodePage(IServiceProvider services)
 	{
@@ -39,20 +42,29 @@ public class SyncCodePage : ContentPage
 		await ShowAsync();
 	}
 
+	protected override void OnDisappearing()
+	{
+		_shown++;
+		base.OnDisappearing();
+	}
+
 	private async Task ShowAsync(string? message = null)
 	{
+		var shown = ++_shown;
 		SetBusy(true);
 		string? code;
 		bool pro;
 		try
 		{
-			code = await _entitlements.GetSyncCodeAsync();
+			code = await _entitlements.GetPairingCodeAsync();
 			pro = await _entitlements.IsProAsync();
 		}
 		finally
 		{
 			SetBusy(false);
 		}
+		if (shown != _shown)
+			return;
 
 		_body.Clear();
 		if (!string.IsNullOrEmpty(message))
@@ -66,18 +78,29 @@ public class SyncCodePage : ContentPage
 			ShowEnter();
 	}
 
-	/// <summary>This device has Pro and a code: show it and say where it goes.</summary>
+	/// <summary>This device has Pro and a licence: show a code for it and say where it goes.</summary>
 	private void ShowCode(string code)
 	{
+		var lifetime = StockAndFlow.Services.PairingCode.Lifetime;
 		var codeLabel = new Label
 		{
 			Text = code,
-			FontSize = 26,
+			FontSize = 20,
 			FontAttributes = FontAttributes.Bold,
 			HorizontalTextAlignment = TextAlignment.Center,
-			CharacterSpacing = 1
+			LineBreakMode = LineBreakMode.WordWrap
 		};
 		SemanticProperties.SetDescription(codeLabel, "Your sync code: " + string.Join(" ", code.ToCharArray()));
+		var until = PageParts.Caption($"Works until {DateTime.Now.Add(lifetime):t}. A new code appears here after that.");
+		until.HorizontalTextAlignment = TextAlignment.Center;
+
+		// When this code runs out, show the next one, unless the page has moved on.
+		var shown = _shown;
+		Dispatcher.DispatchDelayed(lifetime, async () =>
+		{
+			if (shown == _shown)
+				await ShowAsync();
+		});
 
 		var copy = new Button { Text = "Copy code", Style = PageParts.Style("SecondaryButton") };
 		copy.Clicked += async (_, _) =>
@@ -86,20 +109,20 @@ public class SyncCodePage : ContentPage
 			copy.Text = "Copied";
 		};
 
-		_body.Add(PageParts.Card(PageParts.Title("Your sync code"), codeLabel, copy));
+		_body.Add(PageParts.Card(PageParts.Title("Your sync code"), codeLabel, until, copy));
 		_body.Add(PageParts.Card(
 			PageParts.Title("Where to type it"),
 			Step("On your computer: open Stock & Flow, choose Unlock Pro and type the code."),
 			Step("On another phone or tablet: open Settings, choose Use Pro on another device and type the code.")));
 		_body.Add(PageParts.Caption(
-			"Anyone who has this code can use your Pro, so keep it to yourself. " +
-			"If you reinstall the app on this device, restore your purchase and then create a new code here."));
+			$"The code is for your own devices and works for {lifetime.TotalMinutes:0} minutes. Come back here whenever you need another. " +
+			"A device stays unlocked after its code runs out."));
 	}
 
 	/// <summary>This device has Pro but no code yet.</summary>
 	private void ShowCreate()
 	{
-		var create = new Button { Text = "Create my sync code" };
+		var create = new Button { Text = "Show my sync code" };
 		create.Clicked += async (_, _) =>
 		{
 			create.IsEnabled = false;
@@ -119,7 +142,7 @@ public class SyncCodePage : ContentPage
 		_body.Add(PageParts.Card(
 			PageParts.Title("One purchase, all your devices"),
 			Step("Your Pro works on your computer and on another phone or tablet, on iPhone and Android alike."),
-			Step("Create a sync code here, then type it on the other device. No account or sign-up is needed."),
+			Step("Set up sync codes here, then type the code it shows on the other device. No account or sign-up is needed."),
 			create));
 		_body.Add(PageParts.Caption("Needs an internet connection. Your inventory data is not sent anywhere."));
 	}
@@ -129,11 +152,11 @@ public class SyncCodePage : ContentPage
 	{
 		var entry = new Entry
 		{
-			Placeholder = "SF-XXXX-XXXX-XXXX",
+			Placeholder = "SF-XXXX-XXXX-XXXX-XXXX",
 			Keyboard = Keyboard.Create(KeyboardFlags.CapitalizeCharacter),
 			IsSpellCheckEnabled = false,
 			IsTextPredictionEnabled = false,
-			MaxLength = 24,
+			MaxLength = 32,
 			ReturnType = ReturnType.Done
 		};
 		SemanticProperties.SetDescription(entry, "Sync code");
@@ -167,12 +190,12 @@ public class SyncCodePage : ContentPage
 		_body.Add(PageParts.Card(
 			PageParts.Title("Already bought Pro on another device?"),
 			Step("On the device with Pro, open Settings and choose Use Pro on another device."),
-			Step("Type the sync code it shows here."),
+			Step("Type the sync code it shows here. A code works for 15 minutes."),
 			entry,
 			unlock));
 		_body.Add(PageParts.Caption(
 			"Bought Pro on this device? Use Upgrade to Pro, then Restore Purchases, instead. " +
-			"Once Pro is active you can create a code here for your other devices."));
+			"Once Pro is active you can get a code here for your other devices."));
 	}
 
 	private static Label Step(string text) => new() { Text = text, LineBreakMode = LineBreakMode.WordWrap };

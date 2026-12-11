@@ -20,15 +20,17 @@
                     <TextBlock TextWrapping="Wrap" Margin="0,8,0,0"
                                Text="1.  On the phone with Pro, open Settings and choose Use Pro on another device."/>
                     <TextBlock TextWrapping="Wrap" Margin="0,4,0,0"
-                               Text="2.  Type the sync code it shows into the box below."/>
+                               Text="2.  Type the sync code it shows into the box below. A code works for 15 minutes."/>
                 </StackPanel>
             </Border>
 
             <TextBlock Text="Sync code" Style="{StaticResource Caption}" Margin="0,14,0,2"/>
-            <TextBox x:Name="CodeBox" Padding="8" FontSize="16" CharacterCasing="Upper" MaxLength="24"
+            <TextBox x:Name="CodeBox" Padding="8" FontSize="16" CharacterCasing="Upper" MaxLength="32"
                      BorderBrush="{StaticResource Outline}" BorderThickness="1"
+                     TextChanged="OnCodeChanged"
                      AutomationProperties.Name="Sync code"/>
-            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="It looks like SF-K7Q2-M9X4-PDW3."/>
+            <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
+                       Text="SF followed by four groups of four letters and digits. Capitals, dashes and spaces don't matter."/>
         </StackPanel>
 
         <!-- Pro is on -->
